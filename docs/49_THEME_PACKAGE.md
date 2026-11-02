@@ -2,7 +2,7 @@
 
 ## 1. Purpose
 
-A Theme package is the base layer of a Site7 site, built from the dev site (rp-craft) and installed onto a fresh Craft install that has Site7 Studio. It holds everything a site needs **before** its blocks and pages: structure, templates, frontend, plugins and settings content. Blocks stay separate Section packages (`14` §15), so they can be sold and updated one by one.
+A Theme package is the base layer of a Site7 site, built from the dev site (Site7 Engine) and installed onto a fresh Craft install that has Site7 Studio. It holds everything a site needs **before** its blocks and pages: structure, templates, frontend, plugins and settings content. Blocks stay separate Section packages (`14` §15), so they can be sold and updated one by one.
 
 Library layers, installed in this order:
 
@@ -24,9 +24,9 @@ A Theme is not a Full Site Kit (`48`): a kit replaces a site's project config an
 | `files/` | `composer.json`/`composer.lock`, the site's own templates (minus the page-builder blocks' `_blocks/<handle>.twig`, which belong to Section packages), modules, frontend, `web/assets`, config files except `db.php`, license, `project/` and `site7-studio.php`, and the bundled path repositories, including the base theme `themes/site7-theme` (§2e) |
 | `content/` | Settings content in the `SiteKitContent` format (`48` §10) |
 
-**Structure.** Includes everything reachable from the roots, following any UID in a config plus volumes' filesystem handles. The roots are filesystems, volumes, sections, category groups, tag groups, global sets, **every field and every entry type**. So the theme carries the site's whole structure (rp-craft: 170 fields, 104 entry types).
+**Structure.** Includes everything reachable from the roots, following any UID in a config plus volumes' filesystem handles. The roots are filesystems, volumes, sections, category groups, tag groups, global sets, **every field and every entry type**. So the theme carries the site's whole structure (Site7 Engine: 170 fields, 104 entry types).
 
-Fields and entry types are roots because templates read fields by handle. `entry.formBorderRadius ?? false` is safe in Craft only while some field or field layout has that handle; otherwise the page 500s ("Calling unknown method"). rp-craft's sitemap template reads handles that exist only on the `contact` block's layout.
+Fields and entry types are roots because templates read fields by handle. `entry.formBorderRadius ?? false` is safe in Craft only while some field or field layout has that handle; otherwise the page 500s ("Calling unknown method"). Site7 Engine's sitemap template reads handles that exist only on the `contact` block's layout.
 
 **Blocks stay separate.** The page-builder field is captured **with no entry types**, and block templates (`_blocks/<handle>.twig`) are left out. A Section package is what adds its block to the page builder and installs its template; it reuses the entry type and fields that are already there (same UID).
 
@@ -44,7 +44,7 @@ A Theme, Starter Kit or Template installs and updates on any Craft of the **majo
 Limits: a site on an older 5.x than the Library may not know newer field or block settings; and after the Composer step changes `composer.lock`, a later Theme update counts the lock as the customer's own (`53` §6: merge by hand).
 ## 2b. Built frontend (2026-10-06)
 
-The Theme ships the site's built frontend - the folder holding Vite's manifest (`config/vite.php` `manifestPath`; rp-craft: `web/themes/front`), recorded as `builtFrontend` in `theme.json` (`ThemeBuilder::builtFrontendPath()`). Install copies it and skips npm, so a site works on hosting without npm or offline; `frontend/` still comes along to rebuild with `npm run build`. Theme updates deliver the built files through the file rule (a site that built its own keeps its manifest) and skip npm. Build the frontend on the author site before building the Theme. The Theme's `app.css` also gets `site7-library.safelist` (the classes of every Library block), so a customer's `npm run build` keeps the styles of blocks installed later (`59`).
+The Theme ships the site's built frontend - the folder holding Vite's manifest (`config/vite.php` `manifestPath`; Site7 Engine: `web/themes/front`), recorded as `builtFrontend` in `theme.json` (`ThemeBuilder::builtFrontendPath()`). Install copies it and skips npm, so a site works on hosting without npm or offline; `frontend/` still comes along to rebuild with `npm run build`. Theme updates deliver the built files through the file rule (a site that built its own keeps its manifest) and skip npm. Build the frontend on the author site before building the Theme. The Theme's `app.css` also gets `site7-library.safelist` (the classes of every Library block), so a customer's `npm run build` keeps the styles of blocks installed later (`59`).
 
 ## 2c. Base and optional sections (2026-10-07)
 
@@ -56,17 +56,17 @@ A site sees only the sections it uses: built with `--base-sections`, the Theme i
 - Links between pages to a section that isn't here are skipped, as before; they're added when the other page arrives.
 - A section is never removed: not by a plan downgrade, a removed pack or a Theme update. A Theme update leaves out optional sections this site doesn't have, and their settings content (`applyContent()` `$skipIds`).
 
-rp-craft's base sections: Home, Contact, Standard Pages, Sitemap, Page Error, Page Maintenance, Page Not Found, General, Header, Footer, Theme Settings, Color Library, Font Library, Additional CSS & JS, Google Structure Data, LLMs Text. The 18 others come with the packs (`51` §2a).
+Site7 Engine's base sections: Home, Contact, Standard Pages, Sitemap, Page Error, Page Maintenance, Page Not Found, General, Header, Footer, Theme Settings, Color Library, Font Library, Additional CSS & JS, Google Structure Data, LLMs Text. The 18 others come with the packs (`51` §2a).
 
 ## 2d. Composer: Site7 Studio stays the site's own, plugin folders travel (2026-10-08)
 
 A site can install Site7 Studio from Git, a local folder or Packagist, so the Theme never decides how (`ComposerFiles`, unit-tested):
 
-- **Build:** the Theme's `files/composer.json`/`composer.lock` are the author site's **without Site7 Studio** - its `require` line, the repository it comes from and its locked entry (`ComposerFiles::withoutPackage()`). Every other local path repository (rp-craft: `plugins/rp/ai-chat`, `plugins/rp/htmlsitemap`, `plugins/rp/payment-gateway`, the `craftcms-plugins` repo) is **copied into the Theme** (`files/<path>`, without `.git`/`vendor`/`node_modules`) and set to install as a copy (`"symlink": false`, also in the lock). `theme.json` `bundledPaths` lists them.
+- **Build:** the Theme's `files/composer.json`/`composer.lock` are the author site's **without Site7 Studio** - its `require` line, the repository it comes from and its locked entry (`ComposerFiles::withoutPackage()`). Every other local path repository (Site7 Engine: `plugins/rp/ai-chat`, `plugins/rp/htmlsitemap`, `plugins/rp/payment-gateway`, the `craftcms-plugins` repo) is **copied into the Theme** (`files/<path>`, without `.git`/`vendor`/`node_modules`) and set to install as a copy (`"symlink": false`, also in the lock). `theme.json` `bundledPaths` lists them.
 - **Install:** the folder check accepts a path the Theme brings (or Site7 Studio's own, from a Theme built before this). The bundled folders are copied to the site. Before `composer install`, the site's own Site7 Studio - require line, repository, locked entry - goes back into the Theme's files (`ThemeInstaller::withThisSitesPlugin()`, `ComposerFiles::withPackageFrom()`), so Composer keeps the plugin as installed.
 - **Updates:** composer.json/lock go through the file rule compared without Site7 Studio on all three sides (`ThemeUpdater::withoutSite7()`), otherwise every site would look edited. A bundled plugin's code changes reach `vendor/` when its `version` (so the lock) changes.
 - **Updates write the site's plugins back (2026-10-15, `43` #51):** the site's Composer files are read before anything is written, and both files are compared as they were. The Theme's files are then written with the site's Site7 Studio, plus any installed Craft plugin the site requires that the new Theme dropped (kept, with a note to `composer remove` it), through `ComposerFiles::withPackageFrom()`. If the site had Site7 Studio and the files about to be installed don't, the update stops before running Composer.
-- The lock's `content-hash` is recomputed with Composer's own algorithm (`ComposerFiles::contentHash()`, checked against rp-craft's lock).
+- The lock's `content-hash` is recomputed with Composer's own algorithm (`ComposerFiles::contentHash()`, checked against Site7 Engine's lock).
 
 ## 2e. The base theme is a Composer package (2026-10-27, branch `feature/theme-vendor`)
 
@@ -74,11 +74,11 @@ The core templates (layouts, components, the 22 core blocks) and the base CSS/JS
 
 | Where | `themes/site7-theme` | `vendor/site7/theme` |
 |---|---|---|
-| rp-craft (author) | git submodule, edited and committed there | symlink to it (path repository, `symlink: true`) |
+| Site7 Engine (author) | git submodule, edited and committed there | symlink to it (path repository, `symlink: true`) |
 | Dev | git submodule, checked out by the deploy | symlink to it |
 | Customer site | bundled copy from the Theme package | real copy (`symlink: false`), read-only |
 
-- **Build:** `themes/site7-theme` is a path repository like the plugin folders (§2d), so it's bundled into `files/` and installs as a copy. Its locked `dist.reference` is the theme's git commit: a customer's `vendor/site7/theme` is reinstalled only when that changes, so rp-craft's lock must pin the commit being released (`ddev composer update site7/theme`; `release.sh` checks it).
+- **Build:** `themes/site7-theme` is a path repository like the plugin folders (§2d), so it's bundled into `files/` and installs as a copy. Its locked `dist.reference` is the theme's git commit: a customer's `vendor/site7/theme` is reinstalled only when that changes, so Site7 Engine's lock must pin the commit being released (`ddev composer update site7/theme`; `release.sh` checks it).
 - **New site:** the Theme install copies the bundle and `composer install` puts it in `vendor/`; blocks installed in the same run see it (`DesignLoader::reloadInstalled()`) and copy no core templates.
 - **Existing site:** the Theme update adds the bundle and removes the Theme-shipped templates the site didn't edit; `php craft site7-studio/theme/migrate` then removes the core blocks' copies (`60` §3). Run Library updates first.
 - **Changing one file on a site:** `php craft site7-studio/theme/override <path>` copies it into `templates/` and records it; `theme/overrides` reports the ones the theme changed since.
@@ -93,7 +93,7 @@ php craft site7-studio/theme/add-sections blogs,blogCategories
 php craft site7-studio/library/rename rp-craft-theme "Site7 Theme"   # the name customers see; builds keep it
 ```
 
-`theme/apply <handle>`, `theme/ensure-singles` and `theme/import-content <handle>` are internal steps of `install`. No CP screen yet. The build argument only decides the handle: the Theme is named "Site7 Theme" and the full kit "Site7 Full Kit" (2026-10-07), handles `rp-craft-theme` and `rp-craft-starter-kit` unchanged.
+`theme/apply <handle>`, `theme/ensure-singles` and `theme/import-content <handle>` are internal steps of `install`. `theme/install` downloads the Theme from Commerce24 first when this site's Library doesn't have it. CP: Site7 Studio → Install → *Theme only* (`51` §4, 2026-11-02). The build argument only decides the handle: the Theme is named "Site7 Theme" and the full kit "Site7 Full Kit" (2026-10-07), handles `rp-craft-theme` and `rp-craft-starter-kit` unchanged.
 
 ## 4. Install (`ThemeInstaller::installTheme`)
 
@@ -120,16 +120,16 @@ Steps after `composer install` run as subprocesses because the installing proces
 ## 6. Verified (site7-fresh, rp-craft-theme)
 
 - Install takes about 1m10s.
-- First version: 241/241 structure items identical to rp-craft. Since fields and entry types became roots, the fresh site has all 170 fields and 104 entry types, the same as rp-craft.
+- First version: 241/241 structure items identical to Site7 Engine. Since fields and entry types became roots, the fresh site has all 170 fields and 104 entry types, the same as Site7 Engine.
 - All 27 Section packages install on top, and the page builder gets the same 27-block set.
 - Each Single has exactly one entry.
 - With the Template packages on top, all 68 pages return 200 (`50` §7).
-- rp-craft is unchanged by the build.
+- Site7 Engine is unchanged by the build.
 
 ## 7. Known limitations
 
-- **The base theme package isn't on `main` yet.** §2e is on branch `feature/theme-vendor` (Site7 Studio and rp-craft) until the rollout. A Theme built from that branch needs a Site7 Studio from it on the customer site: an older plugin doesn't register `vendor/site7/theme` as a template root. The Theme's manifest says so (`minimumSite7Version: 1.1.0`, `ThemeBuilder::studioRequirement()`), and Commerce24 doesn't offer it to an older plugin (`52` §5b); the real Commerce24 must have that gate before such a Theme is published to it.
-- **Theme package without a built frontend:** an update rebuilds the frontend only when a file under `frontend/` or `templates/` arrived (`ThemeUpdater`), not `themes/`. rp-craft's Theme ships its build (§2b), so it's unaffected.
+- **The base theme package isn't on `main` yet.** §2e is on branch `feature/theme-vendor` (Site7 Studio and Site7 Engine) until the rollout. A Theme built from that branch needs a Site7 Studio from it on the customer site: an older plugin doesn't register `vendor/site7/theme` as a template root. The Theme's manifest says so (`minimumSite7Version: 1.1.0`, `ThemeBuilder::studioRequirement()`), and Commerce24 doesn't offer it to an older plugin (`52` §5b); the real Commerce24 must have that gate before such a Theme is published to it.
+- **Theme package without a built frontend:** an update rebuilds the frontend only when a file under `frontend/` or `templates/` arrived (`ThemeUpdater`), not `themes/`. Site7 Engine's Theme ships its build (§2b), so it's unaffected.
 
 - **Pages need their Template packages.** For example, `entries/singles/contact.twig` reads `entry.selectForm.id`, which is page content (`50`).
 - **Visitor content travels with the Starter Kit, not the Theme.** That's sections Guest Entries accepts submissions into (reviews).

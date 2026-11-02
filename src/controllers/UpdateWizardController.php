@@ -39,10 +39,12 @@ class UpdateWizardController extends Controller
     public function actionIndex()
     {
         $updates = Site7Studio::getInstance()->updateCatalog->listAvailableUpdates();
+        $libraryUpdater = new \site7\studio\services\library\LibraryUpdater();
 
         return $this->renderTemplate('site7-studio/update-wizard/index', [
             'updates' => $updates,
-            'libraryUpdates' => (new \site7\studio\services\library\LibraryUpdater())->availableUpdates(true),
+            // Every skipped version's release notes, not only the newest one's
+            'libraryUpdates' => $libraryUpdater->withReleaseNotes($libraryUpdater->availableUpdates(true)),
             'authorSite' => \site7\studio\services\library\LibraryUpdater::isAuthorSite(),
             // Overrides of base theme templates a theme update changed (docs/60 §3)
             'themeOverrides' => \site7\studio\services\theme\ThemeOverrides::forSite()->needsReview(),

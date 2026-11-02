@@ -62,12 +62,13 @@ class ThemeController extends Controller
     }
 
     /**
-     * Installs a Theme package from this site's Library onto this fresh site.
+     * Installs a Theme package onto this fresh site, from this site's Library or,
+     * when it isn't there yet, downloaded from Commerce24 first.
      * Usage: php craft site7-studio/theme/install <handle>
      */
     public function actionInstall(string $handle): int
     {
-        $result = (new ThemeInstaller())->installTheme($handle, fn(string $line) => $this->stdout("  {$line}\n"));
+        $result = (new ThemeInstaller())->installFromLibraryOrCommerce24($handle, fn(string $line) => $this->stdout("  {$line}\n"));
 
         return $this->report($result, 'Theme installed.');
     }

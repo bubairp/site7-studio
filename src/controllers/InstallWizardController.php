@@ -8,6 +8,7 @@ use site7\studio\Site7Studio;
 use site7\studio\jobs\InstallStarterKitJob;
 use site7\studio\models\installation\InstallationSession;
 use site7\studio\services\starterkit\KitInstaller;
+use site7\studio\services\theme\ThemeInstaller;
 
 /**
  * The Fresh-Install Setup Wizard's CP presentation layer (Website Starter
@@ -80,7 +81,113 @@ class InstallWizardController extends Controller
         return $this->redirect("site7-studio/site-kits/job/{$id}");
     }
 
-    private function renderIndex(?array $kitCheck = null)
+    /**
+     * Theme only (docs/51 §4): check a Theme against this site - the Library's copy with
+     * ThemeInstaller::validateTheme(), one still on Commerce24 with remoteTheme() (its own
+     * checks run after the download, when the install starts).
+     */
+    public function actionCheckTheme()
+    {
+        $this->requirePostRequest();
+        $this->requireAdmin();
+
+        $handle = (string)Craft::$app->getRequest()->getRequiredBodyParam('handle');
+
+        return $this->renderIndex(null, ['handle' => $handle] + $this->checkTheme($handle));
+    }
+
+    /**
+     * Theme only: install it as a background job, like a Starter Kit - theme/install runs
+     * Composer and npm, far longer than a web request.
+     */
+    public function actionInstallTheme()
+    {
+        $this->requirePostRequest();
+        $this->requireAdmin();
+
+        $handle = (string)Craft::$app->getRequest()->getRequiredBodyParam('handle');
+        $check = $this->checkTheme($handle);
+        if ($check['errors']) {
+            $this->setFailFlash("This Theme can't be installed here: " . $check['errors'][0]);
+            return $this->redirect('site7-studio/install');
+        }
+
+        $id = Site7Studio::getInstance()->siteKitJobs->start("Install {$check['name']}", ['site7-studio/theme/install', $handle], [
+            'label' => 'Install',
+            'url' => 'site7-studio/install',
+        ]);
+
+        return $this->redirect("site7-studio/site-kits/job/{$id}");
+    }
+
+    /** @return array{errors: string[], warnings: string[], name: string, remote: bool, download: string[], downloadSize: int} */
+    private function checkTheme(string $handle): array
+    {
+        $installer = new ThemeInstaller();
+        if ($this->installedThemeHandle()) {
+            return ['errors' => ['This site already has a Theme.'], 'warnings' => [], 'name' => $handle, 'remote' => false, 'download' => [], 'downloadSize' => 0];
+        }
+        if ($remote = $installer->remoteTheme($handle)) {
+            return ['warnings' => [], 'remote' => true] + $remote;
+        }
+        $validation = $installer->validateTheme($handle);
+
+        return [
+            'errors' => $validation['errors'],
+            'warnings' => $validation['warnings'],
+            'name' => Site7Studio::getInstance()->packageManager->getPackageByHandle($handle)?->name ?? $handle,
+            'remote' => false,
+            'download' => [],
+            'downloadSize' => 0,
+        ];
+    }
+
+    /**
+     * Themes this site could start from: the Library's and Commerce24's (newest), only while
+     * the site has none.
+     *
+     * @return array[] handle, name, description, version, source ('library'|'commerce24'), pricingType, entitled
+     */
+    private function themes(): array
+    {
+        if ($this->installedThemeHandle()) {
+            return [];
+        }
+        $themes = [];
+        foreach (Site7Studio::getInstance()->packageManager->getAllPackages() as $record) {
+            if ($record->type === 'theme') {
+                $themes[$record->handle] = [
+                    'handle' => $record->handle,
+                    'name' => $record->name,
+                    'description' => $record->getManifest()?->description,
+                    'version' => $record->version,
+                    'source' => 'library',
+                    'pricingType' => 'free',
+                    'entitled' => true,
+                ];
+            }
+        }
+        foreach ((new \site7\studio\services\library\LibraryDistribution())->catalog() as $entry) {
+            $handle = (string)($entry['handle'] ?? '');
+            if (($entry['type'] ?? null) !== 'theme' || $handle === ''
+                || (isset($themes[$handle]) && !version_compare((string)$entry['version'], (string)$themes[$handle]['version'], '>'))) {
+                continue;
+            }
+            $themes[$handle] = [
+                'handle' => $handle,
+                'name' => $entry['name'] ?? $handle,
+                'description' => $entry['description'] ?? ($entry['metadata']['description'] ?? null),
+                'version' => (string)$entry['version'],
+                'source' => 'commerce24',
+                'pricingType' => $entry['pricingType'] ?? 'free',
+                'entitled' => !array_key_exists('entitled', $entry) || !empty($entry['entitled']),
+            ];
+        }
+
+        return array_values($themes);
+    }
+
+    private function renderIndex(?array $kitCheck = null, ?array $themeCheck = null)
     {
         // The base kit first: it's where a website starts (docs/51 §2b).
         $libraryKits = $this->libraryKits();
@@ -93,6 +200,8 @@ class InstallWizardController extends Controller
             'libraryKits' => $libraryKits,
             'remoteKits' => $remoteKits,
             'kitCheck' => $kitCheck,
+            'themes' => $this->themes(),
+            'themeCheck' => $themeCheck,
             // Whether each kit fits this site, shown before Check: a kit
             // adds its pages to a site with its Theme, and needs a fresh
             // site otherwise (one Theme per site).

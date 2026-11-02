@@ -116,6 +116,37 @@ class LibraryUpdater extends Component
     }
 
     /**
+     * Adds the release notes of every version an update brings (after 'from', up to 'to'), newest
+     * first, so an update that skips versions shows all their notes, not only the newest one's.
+     * One Commerce24 request per update, so only the Updates screen and the console list call it.
+     *
+     * @param array[] $updates from availableUpdates()
+     * @return array[] the same updates, each with 'notes' => array<int, array{version: string, notes: string}>
+     */
+    public function withReleaseNotes(array $updates): array
+    {
+        $distribution = new LibraryDistribution();
+        foreach ($updates as &$update) {
+            $notes = [];
+            foreach ($distribution->versions($update['handle']) as $version) {
+                $number = (string)$version['version'];
+                $text = trim((string)($version['releaseNotes'] ?? ''));
+                if ($text !== '' && version_compare($number, (string)$update['from'], '>') && version_compare($number, (string)$update['to'], '<=')) {
+                    $notes[] = ['version' => $number, 'notes' => $text];
+                }
+            }
+            // Commerce24 unreachable or without the history: the newest version's note, as before
+            if (!$notes && !empty($update['releaseNotes'])) {
+                $notes[] = ['version' => (string)$update['to'], 'notes' => (string)$update['releaseNotes']];
+            }
+            $update['notes'] = $notes;
+        }
+        unset($update);
+
+        return $updates;
+    }
+
+    /**
      * @param string[] $handles packages to update; [] = every supported update
      * @return array{updated: string[], skipped: string[], errors: string[], report: array<string, array>}
      */

@@ -115,6 +115,61 @@
     {% endif %}
 </div>
 
+{# ---------------------------------------------------- Theme only (docs/51 §4) #}
+{% if themes is not empty %}
+<div class="pane">
+    <h2>{{ "Theme only"|t('site7-studio') }}</h2>
+    <p class="light">{{ "Sets up a fresh Craft install with the Theme alone: structure, templates, frontend, plugins and settings, without pages, menus or demo content. Add blocks, pages and a design afterwards."|t('site7-studio') }}</p>
+    <table class="data fullwidth">
+        <thead><tr><th>{{ "Theme"|t('site7-studio') }}</th><th>{{ "Source"|t('site7-studio') }}</th><th></th></tr></thead>
+        <tbody>
+        {% for theme in themes %}
+            <tr>
+                <td><strong>{{ theme.name }}</strong> <span class="light">v{{ theme.version }}</span>{% if theme.description %}<br><span class="light">{{ theme.description }}</span>{% endif %}</td>
+                <td>
+                    {% if theme.source == 'commerce24' %}<span class="status blue"></span>Commerce24{% if theme.pricingType != 'free' %} · {{ theme.pricingType|title }}{% endif %}{% else %}<span class="status"></span>{{ "This site's Library"|t('site7-studio') }}{% endif %}
+                    {% if not theme.entitled %}<br><span class="error">{{ "Not in your plan"|t('site7-studio') }}</span>{% endif %}
+                    {% if siteHasStructure %}<br><span class="warning">{{ "Needs a fresh site: this site already has its own content structure."|t('site7-studio') }}</span>{% endif %}
+                </td>
+                <td class="thin nowrap">
+                    {% if not siteHasStructure %}
+                        <form method="post" class="inline">
+                            {{ csrfInput() }}
+                            {{ actionInput('site7-studio/install-wizard/check-theme') }}
+                            {{ hiddenInput('handle', theme.handle) }}
+                            <button type="submit" class="btn">{{ "Check"|t('site7-studio') }}</button>
+                        </form>
+                    {% endif %}
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+
+    {% if themeCheck %}
+        <hr>
+        <h3>{{ "Check: {handle}"|t('site7-studio', {handle: themeCheck.handle}) }}</h3>
+        {% if themeCheck.errors %}
+            <ul class="errors">{% for e in themeCheck.errors %}<li>{{ e }}</li>{% endfor %}</ul>
+        {% else %}
+            <p class="success">✓ {{ "Ready to install."|t('site7-studio') }}
+                {% if themeCheck.remote %}{{ "Downloads {count} packages ({size}) from Commerce24, each checked against its signature; the Theme's own checks run after the download."|t('site7-studio', {count: themeCheck.download|length, size: themeCheck.downloadSize|filesize}) }}{% endif %}
+                {{ "Installs the Theme {theme}: Composer packages, plugins, structure and its design."|t('site7-studio', {theme: themeCheck.name}) }}</p>
+        {% endif %}
+        {% for w in themeCheck.warnings %}<p class="warning">{{ w }}</p>{% endfor %}
+        {% if not themeCheck.errors %}
+            <form method="post" accept-charset="UTF-8">
+                {{ csrfInput() }}
+                {{ actionInput('site7-studio/install-wizard/install-theme') }}
+                {{ hiddenInput('handle', themeCheck.handle) }}
+                <button type="submit" class="btn submit">{{ "Install"|t('site7-studio') }}</button>
+                <span class="light">{{ "Takes a few minutes. Composer files, config/ and templates/ are backed up to storage/site7-studio/site-kit-backups/ first."|t('site7-studio') }}</span>
+            </form>
+        {% endif %}
+    {% endif %}
+</div>
+{% endif %}
+
 {# Blueprint Starter Kits (docs/32) are the older kit system: Dev Mode only. #}
 {% if kits is not empty and craft.app.config.general.devMode %}
 <h2>Blueprint Starter Kits</h2>

@@ -16,7 +16,7 @@ The kit itself holds only what no page owns, plus the list of what to install. T
 | `starter-kit.json` | `formatVersion: 2`, `craftVersion`, `theme`, `templates` count, `pages` (URIs), `demoSections`, `pluginTables`, content counts (no build date, so an unchanged rebuild is identical, `53` §3) |
 | `content/` | `SiteKitContent` format (`48` §10). Plugin tables (`KitBuilder::PLUGIN_TABLES`): menus (`simplerpmenu`, `simplerpmenu_items`) the HTML sitemap (`sitemaps`) and the SEO plugin's XML sitemap settings (`seo_sitemap`: which sections and category groups `sitemap.xml` lists; their IDs travel as UIDs through `SiteKitContent::ROW_REFERENCES`, and rows for a section the site lacks are left out; added 2026-10-26). Visitor content as demo content: entries of the sections Guest Entries accepts submissions into (reviews, `ThemeBuilder::visitorSectionUids()`). `links.json` connects the reviews to their pages (`50` §4). |
 
-For rp-craft the kit is 136 KB (8 menus / 62 items, 79 sitemap rows, 3 reviews), so it is committed. The Template packages it requires are build output (`50` §2).
+For Site7 Engine the kit is 136 KB (8 menus / 62 items, 79 sitemap rows, 3 reviews), so it is committed. The Template packages it requires are build output (`50` §2).
 
 ### 2a. Page packs (2026-10-07)
 
@@ -26,7 +26,7 @@ A page pack is a Library Starter Kit with only some of the Theme's pages: `start
 
 Unlike a full kit, a pack doesn't set up the site (`PackageManagerService::isPack()`, so `setsUpTheSite()` is false): it installs from the Install screen, the package page or Account & License → Packages, disables and removes like a page, and a plan downgrade disables it with the 14-day grace (`24` §10b). While enabled, its pages and blocks count as the pack, not as extra packages (`24` §10a).
 
-rp-craft's packs (`.claude/build-packs.sh` in rp-craft):
+Site7 Engine's packs (`.claude/build-packs.sh` in Site7 Engine):
 
 | Pack | `--pages` | `--sections` | Pages |
 |---|---|---|---|
@@ -46,7 +46,7 @@ The packs, their pages and the blocks Accordion, Testimonials, Pricing and Compa
 
 A **base kit** sets up the site like a full kit, but with only some pages: `starter-kit.json` has `base: true`, `pack: false` and `sections` (its pages' own). Its content is the menus and HTML sitemap rows that point at its pages (`KitBuilder::keepPagesInPluginTables()`, `menuItemsFor()`): items linking to its pages by entry or by URI, text items, `#` placeholders and groups that still have items; links to other pages and absolute URLs (the author site's address) are dropped. Same menu handles, so the header and footer work. No demo content.
 
-rp-craft's **Default Kit** (`default-starter-kit`, free on every plan): Home, About Us and Contact, the header and footer, 14 menu items. Home and About Us are **Template variants** without the Services block (it lists Services entries, which this site doesn't have): `template-home-default` and `template-standard-pages-about-us-default`, built with `template/build home --variant=default --without-blocks=services` (`TemplateBuilder::dropBlocks()` removes the blocks, everything nested in them and their relations). A variant keeps its page's entry UID; a kit uses it only with `--variant=default`, and a full kit or pack never does. Installing the Site7 Full Kit on such a site keeps the simpler Home and About Us and adds the rest.
+Site7 Engine's **Default Kit** (`default-starter-kit`, free on every plan): Home, About Us and Contact, the header and footer, 14 menu items. Home and About Us are **Template variants** without the Services block (it lists Services entries, which this site doesn't have): `template-home-default` and `template-standard-pages-about-us-default`, built with `template/build home --variant=default --without-blocks=services` (`TemplateBuilder::dropBlocks()` removes the blocks, everything nested in them and their relations). A variant keeps its page's entry UID; a kit uses it only with `--variant=default`, and a full kit or pack never does. Installing the Site7 Full Kit on such a site keeps the simpler Home and About Us and adds the rest.
 
 **A page pack needs a kit:** on a site no Starter Kit (full or base) set up, `KitInstaller::installKit()` (Install screen, `starter-kit/install`) installs the base kit first (`baseKitHandle()`, here or in Commerce24's catalog); anywhere else (`installPackage()`) a pack is refused with "install the Default Kit first". The Install screen lists the base kit first.
 
@@ -81,6 +81,8 @@ The blueprint wizard below the pane only appears when blueprint kits exist. In t
 
 **From Commerce24 (`52`).** The pane also lists Commerce24's Library kits that this site's Library doesn't have. Check and Install work the same; the install job first downloads and verifies every package the kit needs.
 
+**Theme only (2026-11-02).** While the site has no Theme, a second pane lists the Themes in this site's Library and Commerce24's (the newer one when both have it): the Theme without pages, menus or demo content. **Check** runs `ThemeInstaller::validateTheme()` for the Library's copy, or `ThemeInstaller::remoteTheme()` (entitlement, Craft version, fresh site, what to download) for one still on Commerce24; the Theme's own checks then run after the download. **Install** starts `theme/install` as a background job, like a kit. `theme/install` uses `installFromLibraryOrCommerce24()`, which downloads the Theme first when the Library doesn't have it (or only an older, never installed copy), so the CLI no longer needs `library/download` beforehand.
+
 ## 5. Install (`KitInstaller::installKit`)
 
 1. **Theme**, if it isn't enabled yet: `ThemeInstaller::installTheme()`. That covers backup, code, Composer, plugins, structure, Singles, settings content and the frontend build (`49` §4). It brings the base theme package `site7/theme` (`49` §2e), so the core blocks the kit installs next copy no templates: the new site's `templates/` ends up with only the extra blocks (`release.sh` checks this on site7-fresh).
@@ -97,7 +99,7 @@ Fresh DDEV Craft 5.10.8.1 with only Site7 Studio installed. Installed through th
 - **Time:** 100 s, job "Done".
 - **Content:** 550 entries, 62 menu items, 91 packages enabled (Theme, 22 blocks, 68 Templates).
 - **IDs:** no element at or above the Library ID range.
-- **Pages:** all 68 return 200. 57 have exactly rp-craft's visible text apart from the site name. That now includes the sitemap and the blog/product comments.
+- **Pages:** all 68 return 200. 57 have exactly Site7 Engine's visible text apart from the site name. That now includes the sitemap and the blog/product comments.
 - **The other 11** differ only in the order of their "related" lists. All 7 blog posts share one `postDate`, and the lists sort by it (`orderBy('postDate DESC')`), so MySQL may return tied rows in either order. The data is identical on both sites. A tie-breaker in the site's templates (`postDate DESC, id DESC`) would make them match.
 
 ## 7. Known limitations

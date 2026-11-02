@@ -15,7 +15,7 @@ Contract: `52` §5. Signing: `47`. Local Commerce24 app: `~/my-project/commerce2
 | Signing key id that site trusts | `COMMERCE24_SIGNING_KEY_ID` | `c24-local` |
 | Signing public key | `COMMERCE24_SIGNING_PUBLIC_KEY` | base64, from Commerce24 |
 
-The site reads them through `config/site7-studio.php`. Copy it from rp-craft:
+The site reads them through `config/site7-studio.php`. Copy it from Site7 Engine:
 
 ```php
 <?php
@@ -55,7 +55,7 @@ In the admin, under Customers, use the existing account or create a new one (it 
 In the admin, open the customer, then **API keys**, then **Create API key**:
 - **Site name:** anything readable, e.g. `site7-fresh`.
 - **Site domain:** the site's own domain, e.g. `site7-fresh.ddev.site`. Licences are activated for this domain.
-- **May publish:** only for the author site (rp-craft). Customer sites never publish.
+- **May publish:** only for the author site (Site7 Engine). Customer sites never publish.
 
 Copy the key. It's shown once; only a hash is stored.
 
@@ -63,7 +63,7 @@ From the command line:
 
 ```bash
 ddev exec php artisan commerce24:api-key demo@customer.local "site7-fresh" --domain=site7-fresh.ddev.site
-ddev exec php artisan commerce24:api-key author@site7.local "rp-craft (author)" --domain=rp-craft.ddev.site --publisher
+ddev exec php artisan commerce24:api-key author@site7.local "Site7 Engine (author)" --domain=site7-engine.ddev.site --publisher
 ```
 
 ### 2.4 Get the signing public key
@@ -99,10 +99,10 @@ From the command line:
 
 ```bash
 ddev exec curl -s http://ddev-commerce24-web/api/ping           # {"status":"ok",...}
-ddev craft site7-studio/library/catalog                          # packages Commerce24 offers this site
+ddev craft site7-studio/library/catalog                          # every package Commerce24 offers this site, free ones included
 ```
 
-## 3. The author site (rp-craft)
+## 3. The author site (Site7 Engine)
 
 - It uses a key with **may publish**.
 - Publish with **Publishing → Publish Library** (Dev Mode), or `ddev craft site7-studio/library/publish`. Every changed package goes up as a new version, and unchanged ones are skipped. Each version is stored and stays downloadable.
@@ -118,7 +118,7 @@ ddev craft site7-studio/library/catalog                          # packages Comm
 
 ## 5. Adding the plugin to a fresh Craft site (local)
 
-**From its Git repository** (what a customer does; `.claude/new-site-from-repo.sh` in rp-craft scripts it):
+**From its Git repository** (what a customer does; `.claude/new-site-from-repo.sh` in Site7 Engine scripts it):
 
 ```bash
 composer config repositories.site7-studio vcs https://github.com/bubairp/site7-studio.git
@@ -128,10 +128,10 @@ php craft plugin/install site7-studio
 
 Then create `config/site7-studio.php` (§1) and fill in `.env` (§2.5). The Theme brings the plugin folders it needs (`49` §2d).
 
-**From rp-craft's folder** (the earlier local setup):
+**From Site7 Engine's folder** (the earlier local setup):
 
 ```bash
-mkdir -p plugins && rsync -a --exclude .git --exclude '/packages/*' --exclude /tests ~/my-project/rp-craft/plugins/site7-studio/ plugins/site7-studio/
+mkdir -p plugins && rsync -a --exclude .git --exclude '/packages/*' --exclude /tests ~/my-project/site7-engine/plugins/site7-studio/ plugins/site7-studio/
 mkdir -p plugins/site7-studio/packages
 ddev composer config repositories.site7-studio path plugins/site7-studio
 ddev composer require 'site7/studio:*'

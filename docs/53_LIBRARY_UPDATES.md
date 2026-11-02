@@ -2,7 +2,7 @@
 
 ## 1. Purpose
 
-When a block or page changes on the dev site (rp-craft) and is published again, sites that installed it from Commerce24 (`52`) receive the new version without losing their own changes.
+When a block or page changes on the dev site (Site7 Engine) and is published again, sites that installed it from Commerce24 (`52`) receive the new version without losing their own changes.
 
 ## 2. The rule
 
@@ -32,7 +32,7 @@ Every item of a package is checked separately: each file, each field / entry typ
 - timestamps and folder IDs;
 - site IDs and site references in text, which are normalised (a Theme maps the source site to the target's primary site).
 
-JSON text is compared by value, not by text: MySQL's JSON column reformats it, while rp-craft stores compact text. Without this, every page looked edited.
+JSON text is compared by value, not by text: MySQL's JSON column reformats it, while Site7 Engine stores compact text. Without this, every page looked edited.
 
 Field values (`comparableContent()`, 2026-10-16, `43` #65): an empty value (`null`, `''`, `[]`, `false`) counts as no value, since Craft writes one for every layout field whenever an entry is saved. The **installed version** is read as this site would hold it now (`LibraryUpdater::asOnThisSite()`): values of fields the site no longer has and references to elements trashed or missing here are left out, along with their relation rows. What an earlier update changed on the site is then not mistaken for the customer's edit.
 
@@ -51,7 +51,7 @@ php craft site7-studio/library/publish [--bump=patch|minor|major] [--notes="…"
 - Theme, Template and kit builders keep a package's version and `pricingType` on rebuild.
 - The kit no longer writes `builtAt`, so an unchanged rebuild is identical.
 
-**The base theme** (`site7/theme`, `49` §2e) is released with the Theme package: commit and push it in `themes/site7-theme`, record the submodule commit in rp-craft and pin it with `ddev composer update site7/theme`, then build and publish as usual. `release.sh check` refuses a theme that isn't committed, pushed, recorded and locked at the same commit.
+**The base theme** (`site7/theme`, `49` §2e) is released with the Theme package: commit and push it in `themes/site7-theme`, record the submodule commit in Site7 Engine and pin it with `ddev composer update site7/theme`, then build and publish as usual. `release.sh check` refuses a theme that isn't committed, pushed, recorded and locked at the same commit.
 
 **No Library updates on the author site** (2026-10-23). The author site's blocks and pages come from its own templates and reach its servers by deploy, but each environment's `site7_packages` versions stay where they were when its Library was filled (`library/download --all`): a deployed copy of the author site listed every published version as an update, and applying them would write package files outside git. `authorSite` (`Settings`, set in the site's `config/site7-studio.php` so every environment has it) makes `LibraryUpdater::availableUpdates()` return nothing and `update()` refuse with `LibraryUpdater::AUTHOR_SITE_NOTE`; Updates shows that note instead of the list. Customer sites never set it.
 
@@ -64,6 +64,7 @@ php craft site7-studio/library/publish [--bump=patch|minor|major] [--notes="…"
   php craft site7-studio/library/update <handle,handle> | --all
   ```
 - **CP:** Site7 Studio → **Update** → *Library updates* lists installed Library packages with a newer catalog version, with release notes. **Update selected** runs `library/update` as a background job with the live progress page. The blueprint kit updates (`32`) show below it only when they exist.
+- **Release notes of skipped versions** (2026-11-02): the catalog has only the newest version's note, so an update over several versions (0.1.0 → 0.2.2) used to show one note. `LibraryUpdater::withReleaseNotes()` adds `notes` (each version after the installed one up to the new one, newest first) from `GET /marketplace/versions/{handle}`, falling back to the catalog note. It's one request per update, so only the Updates screen and `library/updates` call it, not `availableUpdates()` itself (also used by `update()` and the Commerce overview).
 
 **Per package** (`LibraryUpdater::updatePackage()`):
 1. The database is backed up once per run (`storage/backups/`).
@@ -105,7 +106,7 @@ php craft site7-studio/library/publish [--bump=patch|minor|major] [--notes="…"
 
 ## 5. Verified (2026-10-03)
 
-**Setup.** rp-craft → mock Commerce24 → site7-fresh, with the kit installed from Commerce24 (empty Library first).
+**Setup.** Site7 Engine → mock Commerce24 → site7-fresh, with the kit installed from Commerce24 (empty Library first).
 
 - **Check before testing:** all 68 installed pages compared equal to their Library copy. This found the JSON formatting difference (§2).
 - **Round 1 (CP, visible browser), author changes:**

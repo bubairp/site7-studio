@@ -264,11 +264,10 @@ class LibraryController extends Controller
         $catalog = (new LibraryDistribution())->catalog();
         $counts = array_count_values(array_map(fn($entry) => $entry['type'] ?? '?', $catalog));
         $this->stdout(count($catalog) . ' packages: ' . json_encode($counts) . "\n");
+        // Every package, free core blocks included (they were only in the CP's Marketplace → Repository)
         foreach ($catalog as $entry) {
-            if (($entry['type'] ?? null) === 'starter-kit' || ($entry['pricingType'] ?? 'free') !== 'free') {
-                $this->stdout(sprintf("  %-28s %-12s %-10s %s%s\n", $entry['handle'], $entry['type'], $entry['pricingType'] ?? 'free',
-                    Craft::$app->getFormatter()->asShortSize((int)($entry['size'] ?? 0)), empty($entry['entitled']) ? '  (not entitled)' : ''));
-            }
+            $this->stdout(sprintf("  %-28s %-12s %-10s %s%s\n", $entry['handle'], $entry['type'], $entry['pricingType'] ?? 'free',
+                Craft::$app->getFormatter()->asShortSize((int)($entry['size'] ?? 0)), empty($entry['entitled']) ? '  (not entitled)' : ''));
         }
 
         return ExitCode::OK;
@@ -280,11 +279,19 @@ class LibraryController extends Controller
      */
     public function actionUpdates(): int
     {
-        $updates = (new LibraryUpdater())->availableUpdates(true);
+        $updater = new LibraryUpdater();
+        $updates = $updater->withReleaseNotes($updater->availableUpdates(true));
         $this->stdout(count($updates) . " updates available\n");
         foreach ($updates as $update) {
+            $notes = $update['notes'];
             $this->stdout(sprintf("  %-40s %-10s %s -> %s%s%s\n", $update['handle'], $update['type'], $update['from'], $update['to'],
-                $update['supported'] ? '' : (!empty($update['needsStudio']) ? '  (update Site7 Studio first)' : (!empty($update['needsTheme']) ? '  (update the Theme first)' : '  (not supported yet)')), $update['releaseNotes'] ? "  - {$update['releaseNotes']}" : ''));
+                $update['supported'] ? '' : (!empty($update['needsStudio']) ? '  (update Site7 Studio first)' : (!empty($update['needsTheme']) ? '  (update the Theme first)' : '  (not supported yet)')), count($notes) === 1 ? "  - {$notes[0]['notes']}" : ''));
+            // An update over several versions: each version's notes on its own line
+            if (count($notes) > 1) {
+                foreach ($notes as $note) {
+                    $this->stdout("      {$note['version']}: {$note['notes']}\n");
+                }
+            }
             foreach (['needsStudio', 'needsTheme'] as $reason) {
                 if (!empty($update[$reason])) {
                     $this->stdout("      {$update[$reason]}\n");

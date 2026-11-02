@@ -31,7 +31,14 @@
                         <td><strong>{{ u.name }}</strong> <span class="light">{{ u.type|title }}</span><br><code>{{ u.handle }}</code></td>
                         <td>{{ u.from }} → <strong>{{ u.to }}</strong></td>
                         <td>
-                            {{ u.releaseNotes ?: '–' }}
+                            {% set notes = u.notes ?? [] %}
+                            {% if notes|length > 1 %}
+                                {% for n in notes %}<strong>{{ n.version }}</strong>: {{ n.notes }}{% if not loop.last %}<br>{% endif %}{% endfor %}
+                            {% elseif notes|length == 1 %}
+                                {{ notes[0].notes }}
+                            {% else %}
+                                {{ u.releaseNotes ?: '–' }}
+                            {% endif %}
                             {% if u.needsStudio ?? false %}<br><span class="warning">{{ u.needsStudio }}</span>
                             {% elseif u.needsTheme ?? false %}<br><span class="warning">{{ u.needsTheme }}</span>
                             {% elseif not u.supported %}<br><span class="warning">{{ u.type|title }} updates aren't supported yet.</span>{% endif %}

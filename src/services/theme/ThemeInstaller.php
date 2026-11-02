@@ -7,6 +7,7 @@ use craft\elements\Entry;
 use craft\helpers\App;
 use site7\studio\models\Settings;
 use site7\studio\services\design\DesignLoader;
+use site7\studio\services\library\LibraryDistribution;
 use site7\studio\services\sitekit\ComposerFiles;
 use site7\studio\services\sitekit\SiteKitFiles;
 use site7\studio\services\sitekit\SiteKitInstaller;
@@ -211,6 +212,80 @@ class ThemeInstaller extends SiteKitInstaller
         $env = Craft::$app->env;
 
         return (bool)($config['allowAdminChanges'] ?? ($env !== null ? $config[$env]['allowAdminChanges'] ?? null : null) ?? $config['*']['allowAdminChanges'] ?? true);
+    }
+
+    /**
+     * A Theme that comes from Commerce24 (docs/52): not in this site's Library yet, or only an
+     * older copy that was never installed. Null when the Library's copy is the one to install
+     * (or Commerce24 isn't connected); otherwise what would be downloaded and why it can't be.
+     * The Theme's own checks (validateTheme()) need its files, so they run after the download.
+     *
+     * @return array{errors: string[], name: string, version: string, download: string[], downloadSize: int}|null
+     */
+    public function remoteTheme(string $handle): ?array
+    {
+        $plugin = Site7Studio::getInstance();
+        if (!$plugin->commerceClient->isConfigured()) {
+            return null;
+        }
+        $catalog = (new LibraryDistribution())->catalog(true);
+        $entry = $catalog[$handle] ?? null;
+        $inLibrary = (bool)$plugin->packageManager->getPackagePath($handle);
+        if ($inLibrary && !LibraryDistribution::isOutdatedUninstalled($handle, (array)$entry)) {
+            return null;
+        }
+        $result = ['errors' => [], 'name' => (string)($entry['name'] ?? $handle), 'version' => (string)($entry['version'] ?? ''), 'download' => [], 'downloadSize' => 0];
+        if (($entry['type'] ?? null) !== 'theme') {
+            $result['errors'][] = "'{$handle}' isn't a Theme in this site's Library or in the Commerce24 catalog.";
+            return $inLibrary ? null : $result;
+        }
+        if (array_key_exists('entitled', $entry) && empty($entry['entitled'])) {
+            $result['errors'][] = "'{$result['name']}' is a paid package that isn't in your plan or purchases.";
+        }
+        $closure = LibraryDistribution::closure($handle, $catalog);
+        foreach ($closure['missing'] as $missing) {
+            $result['errors'][] = "The Theme needs '{$missing}', which Commerce24 doesn't offer.";
+        }
+        foreach ($closure['handles'] as $required) {
+            if (!$plugin->packageManager->getPackagePath($required) || LibraryDistribution::isOutdatedUninstalled($required, $catalog[$required])) {
+                $result['download'][] = $required;
+                $result['downloadSize'] += (int)($catalog[$required]['size'] ?? 0);
+            }
+        }
+        $craftVersion = $entry['metadata']['library']['craftVersion'] ?? null;
+        if ($craftVersion && !CraftVersion::isCompatible($craftVersion)) {
+            $result['errors'][] = 'This theme is for Craft ' . CraftVersion::range($craftVersion) . " (built on {$craftVersion}); this site runs Craft " . Craft::$app->getVersion() . '.';
+        }
+        $sections = count(Craft::$app->getEntries()->getAllSections());
+        if ($sections > 0) {
+            $result['errors'][] = "This site already has content structure ({$sections} sections). A Theme sets up a fresh Craft install.";
+        }
+
+        return $result;
+    }
+
+    /**
+     * installTheme() for a Theme that may still be on Commerce24: downloads it into the Library
+     * first (signature-checked), then installs it. theme/install and the Install screen's
+     * "Theme only" use this; a Starter Kit downloads its Theme itself (KitInstaller).
+     *
+     * @return array{errors: string[], warnings: string[], backup: string|null}
+     */
+    public function installFromLibraryOrCommerce24(string $handle, ?callable $log = null): array
+    {
+        $log ??= fn(string $line) => null;
+        if ($remote = $this->remoteTheme($handle)) {
+            if ($remote['errors']) {
+                return ['errors' => $remote['errors'], 'warnings' => [], 'backup' => null];
+            }
+            $log(sprintf('Downloading %s %s (%s) from Commerce24…', $remote['name'], $remote['version'], Craft::$app->getFormatter()->asShortSize($remote['downloadSize'])));
+            if ($errors = (new LibraryDistribution())->downloadWithRequirements($handle, $log)) {
+                return ['errors' => $errors, 'warnings' => [], 'backup' => null];
+            }
+            Site7Studio::getInstance()->packageManager->discoverPackages();
+        }
+
+        return $this->installTheme($handle, $log);
     }
 
     /**
