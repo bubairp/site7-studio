@@ -2,7 +2,7 @@
 
 ## 1. Purpose
 
-The Reviews block (rp-craft `templates/_blocks/reviews.twig`, an extra block, entry type `reviews`) shows a business's **real** reviews, read from the platforms with **the site's own keys**. Nothing is typed into the CMS: the block holds display settings only. Quotes sent to a business directly belong in the Testimonials block. Decided with the user on 2026-10-29: a first version with a Reviews channel (entries typed in the CMS) was dropped; no shared Site7 key (each site pays and controls its own platform accounts).
+The Reviews block (Site7 Engine `templates/_blocks/reviews.twig`, an extra block, entry type `reviews`) shows a business's **real** reviews, read from the platforms with **the site's own keys**. Nothing is typed into the CMS: the block holds display settings only. Quotes sent to a business directly belong in the Testimonials block. Decided with the user on 2026-10-29: a first version with a Reviews channel (entries typed in the CMS) was dropped; no shared Site7 key (each site pays and controls its own platform accounts).
 
 ## 2. Platforms
 
@@ -38,7 +38,7 @@ Shown as the platforms ask: each platform's mark on its rating badge (linking to
 
 ## 6. Block fields
 
-`headingAndContent`, `reviewPlatform` (new), `showSummary` (`switchOff`), `reviewLimit` (empty: 6; 0: badges only) and `minimumRating` (`number`), `displayView` (slider default, grid, masonry, list), `itemsPerRow`, `button`, `blockStyle`. Structure script: rp-craft `.claude/skills/site7-block-authoring/examples/reviews-structure.php`.
+`headingAndContent`, `reviewPlatform` (new), `showSummary` (`switchOff`), `reviewLimit` (empty: 6; 0: badges only) and `minimumRating` (`number`), `displayView` (slider default, grid, masonry, list), `itemsPerRow`, `button`, `blockStyle`. Structure script: Site7 Engine `.claude/skills/site7-block-authoring/examples/reviews-structure.php`.
 
 ## 7. Console
 

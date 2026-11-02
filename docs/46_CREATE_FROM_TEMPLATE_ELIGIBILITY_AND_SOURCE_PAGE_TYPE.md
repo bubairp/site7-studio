@@ -101,7 +101,7 @@ empty, so older manifests parse unchanged and simply don't populate the new UI r
 - **Existing Templates aren't retroactively re-captured** to backfill `sourceSectionType` - it's
   only set going forward, on the next capture/re-capture of a given page.
 
-## 9. Live Verification (2026-08-19, against `rp-craft.ddev.site`)
+## 9. Live Verification (2026-08-19, against `site7-engine.ddev.site`)
 
 1. Confirmed the "Contact" Single Section (which does carry the Site7 Matrix field) no longer
    appears as an eligible target after the fix - only Channel/Structure Sections remain listed.

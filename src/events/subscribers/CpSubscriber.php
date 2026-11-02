@@ -70,7 +70,7 @@ class CpSubscriber implements EventSubscriberInterface
             'update' => ['label' => 'Updates', 'url' => 'site7-studio/update'],
             'commerce' => ['label' => 'Account & License', 'url' => 'site7-studio/commerce'],
         ];
-        // Authoring tools for the site the Library is built on (rp-craft):
+        // Authoring tools for the site the Library is built on (Site7 Engine):
         // publishing, .s7pkg files and repositories, and Full Site Kits
         // (an internal tool, docs/48). Their URLs still work for anyone with
         // the permissions; they're just not in the menu outside Dev Mode.

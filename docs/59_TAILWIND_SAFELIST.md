@@ -10,7 +10,7 @@ One generated file, `site7-library.safelist`, next to the Tailwind entry. It hol
 
 | When | What | Where |
 |---|---|---|
-| Theme build (author site) | The staged copy of `frontend/` gets the classes of **every** Library Section package and the `@source` line. rp-craft's own `frontend/` is not changed: it doesn't need the list, since all blocks are installed there. | `ThemeBuilder` → `TailwindSafelist::merge("{$dir}/files", libraryClasses())` |
+| Theme build (author site) | The staged copy of `frontend/` gets the classes of **every** Library Section package and the `@source` line. Site7 Engine's own `frontend/` is not changed: it doesn't need the list, since all blocks are installed there. | `ThemeBuilder` → `TailwindSafelist::merge("{$dir}/files", libraryClasses())` |
 | Section package install | Its `template.twig` classes are merged in (the `@source` line is added if missing: Themes built before this). If the built CSS lacks some of its utilities, `getLastInstallWarnings()` gets "Run `npm run build` in frontend/ to apply the styles of <block>: …". It shows as the CP notice and is logged. | `PackageManagerService::installPackage()` → `afterBlockInstalled()` |
 | Section package update | The same check on the live `_blocks` template, as a note in the update report. | `LibraryUpdater::applySection()` |
 | Library Starter Kit / page pack | Its blocks are installed in a subprocess, so the same check runs afterwards in the parent and becomes a kit warning. | `KitInstaller::installKit()` → `missingByBlock()` / `rebuildMessage()` |
@@ -43,7 +43,7 @@ The site ran on CSS rebuilt by the customer (`npm ci && vite build`).
   - the kit warning and the block notices named the blocks and counts;
   - `app.css` gained exactly one `@source` line;
   - the safelist was created.
-- **With the Theme-build list:** the same `merge()` ThemeBuilder runs, on a scratch copy of rp-craft's `frontend/src/css`, gave 806 classes. After `npm run build`:
+- **With the Theme-build list:** the same `merge()` ThemeBuilder runs, on a scratch copy of Site7 Engine's `frontend/src/css`, gave 806 classes. After `npm run build`:
   - `fe-library-coverage.py` showed 0 real misses for all 27 Library Section packages, installed or not (only the `lg:grid-cols-` concatenation, also "missing" from the shipped CSS);
   - `frontend/check` reported every block styled;
   - `/price` rendered with no class lost compared to the shipped CSS.

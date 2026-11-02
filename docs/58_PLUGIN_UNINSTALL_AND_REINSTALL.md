@@ -66,7 +66,7 @@ Settings → System tab: "Uninstalling Site7 Studio" pane (what stays, where the
 - Reinstall + Repair of Section packages, Theme, Template: no duplicate entry types/fields/sections/templates, pages unchanged. Kit Reinstall overwrote site content (`43` #49, fixed: now refused). `library/updates`: none available (site on the latest versions; publishing one would change Commerce24 data).
 - No snapshot: reconcile set the 6 blocks `enabled`, recreated the 6 baselines with identical checksums and the page builder setting; `--site-content` brought Theme/Templates/Kit back. Same reinstalls: no duplicates. Lost: package versions (11), dependencies (31), 3 of 6 shared resources - all filled back in by `library/restore <set-aside snapshot>` afterwards, which then matched the original exactly.
 
-**Author site (rp-craft)**, without uninstalling it:
+**Author site (Site7 Engine)**, without uninstalling it:
 - `reconcile --dry-run` and `restore --dry-run` on the live site: 0 changes (all tracking present).
 - In one transaction **rolled back** at the end: all 14 tracking tables emptied (the state after reinstall), then `reconcile` dry run (27 Section packages → `enabled`, 27 baselines, a note that their import links come only from a snapshot), then `restore()` from a copy: every table's row count back to the original (109 packages, 361 versions, 375 dependencies, 458 publications, 27 files, 27 import sources, 17 shared resources), no orphan `packageId`, statuses/creators identical, baselines identical by handle/path/checksum. Second run: 0 restored.
 - `restoreAfterInstall()` end to end (rolled back): restored, renamed the snapshot `.restored-…`; a package missing from the Library skipped with its version row.

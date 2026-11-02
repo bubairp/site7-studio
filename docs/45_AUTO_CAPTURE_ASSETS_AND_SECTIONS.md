@@ -136,7 +136,7 @@ layout changes.
   target site with genuinely different Volume handles and no fallback match will upload into
   whatever Volume happens to be first.
 
-## 9. Live Verification (2026-08-18, against `rp-craft.ddev.site`)
+## 9. Live Verification (2026-08-18, against `site7-engine.ddev.site`)
 
 Reproduced via a console script driving the exact same service methods the Control Panel
 controllers call (`PageImportService::importFromEntry()`, `MatrixEntryTypeImportService::

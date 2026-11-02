@@ -36,7 +36,7 @@ class ThemeSchemaService extends Component
      * Kinds a theme starts from; everything else is pulled in through
      * references. Fields and entry types are roots too: templates read
      * fields by handle (`entry.formBorderRadius ?? false`), and in Craft
-     * that's only safe while some field or layout has that handle - rp-craft's
+     * that's only safe while some field or layout has that handle - Site7 Engine's
      * sitemap reads handles of the contact block's layout. Blocks still
      * come from Section packages: the page-builder field ships without
      * them, and a Section package links its block in (reusing the entry

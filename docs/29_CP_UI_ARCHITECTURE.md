@@ -54,7 +54,7 @@ None.
 
 ## 9a. Menu layout (2026-10-05)
 
-The menu has two audiences: the sites that use the Library (customers), and the site the Library is authored on (rp-craft, Dev Mode).
+The menu has two audiences: the sites that use the Library (customers), and the site the Library is authored on (Site7 Engine, Dev Mode).
 
 | Menu item | Shown | Contents |
 |---|---|---|

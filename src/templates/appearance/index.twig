@@ -75,7 +75,7 @@
 
             {% if canChange and d.package %}
                 {% if not d.installed %}
-                    {# Files already on disk without an install: authored here (rp-craft) - never overwrite the source. #}
+                    {# Files already on disk without an install: authored here (Site7 Engine) - never overwrite the source. #}
                     {% if d.entitled and not d.onDisk %}
                         <form method="post">
                             {{ csrfInput() }}{{ actionInput('site7-studio/appearance/install') }}

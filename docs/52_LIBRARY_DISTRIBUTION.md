@@ -2,7 +2,7 @@
 
 ## 1. Purpose
 
-The Library (Section v2 `14` §15, Theme `49`, Template v2 `50`, Library Starter Kit `51`) is authored on the dev site (rp-craft) and sold through Commerce24. Customers' sites download only what they need, signed, with Commerce24 deciding who may download what. A customer's fresh Craft install with Site7 Studio starts with an **empty Library**.
+The Library (Section v2 `14` §15, Theme `49`, Template v2 `50`, Library Starter Kit `51`) is authored on the dev site (Site7 Engine) and sold through Commerce24. Customers' sites download only what they need, signed, with Commerce24 deciding who may download what. A customer's fresh Craft install with Site7 Studio starts with an **empty Library**.
 
 ## 2. Flow
 
@@ -32,7 +32,7 @@ library/publish ── one archive per ──> POST /marketplace/publish
 
 **Prices.** `php craft site7-studio/library/pricing <handle> <free|premium|private|enterprise>` sets `pricingType` in `manifest.json`. The Theme, Template and kit builders keep an existing `pricingType` on rebuild (`ThemeBuilder::existingPricingType()`). Publish the package again for Commerce24 to sell it that way.
 
-**rp-craft (2026-10-03):** 97 packages (27 Sections, 1 Theme, 68 Templates, 1 kit), 238 MB, published in 56 s.
+**Site7 Engine (2026-10-03):** 97 packages (27 Sections, 1 Theme, 68 Templates, 1 kit), 238 MB, published in 56 s.
 
 ## 4. Customer side
 
@@ -109,17 +109,17 @@ The site checks it too, for archives that arrive another way or a Commerce24 wit
 ## 5a. Local Laravel Commerce24 (`~/my-project/commerce24`, since 2026-10-05)
 
 A real Laravel 13 implementation of §5 and every endpoint the plugin's commerce services call, for local testing. It's its own DDEV project with a local git repo, and its README explains setup, demo data and how it decides access. Craft sites reach it at `http://ddev-commerce24-web/api` (set through `COMMERCE24_*` in each site's `.env`, read by `config/site7-studio.php`):
-- **rp-craft** uses the author account. Its key may publish, and the account has the Enterprise plan and licence `C24-AUTHOR-0001`.
+- **Site7 Engine** uses the author account. Its key may publish, and the account has the Enterprise plan and licence `C24-AUTHOR-0001`.
 - **site7-fresh** uses the Demo Customer account, which starts with no plan.
 
 Unlike the mock, it stores every version, enforces API keys per site, plan website limits and publish rights, refuses a changed re-publish of a version (409), and has an `/admin` area for plans, purchases, licences, keys and prices.
 
 **Verified end to end (2026-10-05):**
-- **Author (rp-craft):** connection, licence activation and validation, a key from another account refused, plan and customer data. Publishing the whole Library took 35 s for 97 packages (237 MB); changing the kit's `pricingType` to premium released 2.0.2.
+- **Author (Site7 Engine):** connection, licence activation and validation, a key from another account refused, plan and customer data. Publishing the whole Library took 35 s for 97 packages (237 MB); changing the kit's `pricingType` to premium released 2.0.2.
 - **Customer (site7-fresh), no plan:** the catalog lists 97 packages, the premium kit isn't entitled, and its download is refused (403). A free download's signature checks out (`c24-local`).
 - **Customer, Business plan:** the kit downloads and its signature is verified. After cancelling it's refused again. Renew, downgrade, licence transfer and refusing an unknown plan all work.
 - **Library update on site7-fresh:** `library/update --all` updated 31 packages (Theme 1.1.0→1.1.1, kit 2.0.0→2.0.2, 29 Templates) in 29 s, all signature-verified, and the kit's `verifiedPricingType` is premium. The pages return 200, and afterwards no updates are left.
-- **Plugin screens on rp-craft:** all five Account & License tabs, the Marketplace Repository and Settings → Test Connection show live data.
+- **Plugin screens on Site7 Engine:** all five Account & License tabs, the Marketplace Repository and Settings → Test Connection show live data.
 - **Automated tests:** the Laravel app's feature tests (12) cover what's hard to trigger from a site: revoked keys, publish rights and conflicts, purchases, older versions and signatures, website limits.
 
 The mock below is no longer used; the Laravel app replaces it.
@@ -130,7 +130,7 @@ Implements §5:
 - archives in `mock-commerce24/archives/<handle>.s7pkg`;
 - the Business and Enterprise plans include `rp-craft-starter-kit`.
 
-Start it inside rp-craft's web container on all interfaces, so other DDEV sites can reach it at `http://ddev-rp-craft-web:8090` (both sites are on `ddev_default`):
+Start it inside Site7 Engine's web container on all interfaces, so other DDEV sites can reach it at `http://ddev-site7-engine-web:8090` (both sites are on `ddev_default`):
 
 ```
 ddev exec "nohup php -d memory_limit=-1 -S 0.0.0.0:8090 mock-commerce24/router.php > /tmp/mock-commerce24.log 2>&1 &"
@@ -138,13 +138,13 @@ ddev exec "nohup php -d memory_limit=-1 -S 0.0.0.0:8090 mock-commerce24/router.p
 
 ## 7. Verified (2026-10-03)
 
-**Setup.** site7-fresh: fresh Craft 5.10.8.1 + Site7 Studio. The Library was emptied (no package files or records). `config/site7-studio.php` was set from `.env`: endpoint `http://ddev-rp-craft-web:8090`, the mock's signing public key.
+**Setup.** site7-fresh: fresh Craft 5.10.8.1 + Site7 Studio. The Library was emptied (no package files or records). `config/site7-studio.php` was set from `.env`: endpoint `http://ddev-site7-engine-web:8090`, the mock's signing public key.
 
 **Free kit, installed from the CP** (Install → Check → Install, watched in a browser):
 - 91 packages (249 MB) downloaded, all `signatureStatus = verified`;
 - whole site in 94 s;
 - 550 entries, 62 menu items;
-- all 68 pages return 200, 57 with rp-craft's exact text; the other 11 differ only in related-list order (`51` §6).
+- all 68 pages return 200, 57 with Site7 Engine's exact text; the other 11 differ only in related-list order (`51` §6).
 
 **Paid kit** (`premium`), account on Professional:
 - the mock refuses the download (403);

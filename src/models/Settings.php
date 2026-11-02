@@ -21,7 +21,7 @@ class Settings extends Model
     public ?string $matrixFieldUid = null;
 
     /**
-     * This site authors the Library (rp-craft) on every environment: its
+     * This site authors the Library (Site7 Engine) on every environment: its
      * blocks and pages come from its own templates and reach servers by
      * deploy, so Library updates never apply here (docs/53 §1a). Set in
      * config/site7-studio.php, which travels with the site's code; package

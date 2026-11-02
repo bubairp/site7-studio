@@ -53,7 +53,7 @@ diff(): detectFields() + diffTwig() [Section] / field-value diff [Page]
 - It first recaptures read-only (no asset files copied) and compares with the stored copy (`compare()`: entryFields + demoContent key by key, plus the `requires.sections` list, key order ignored). Nothing changed → it returns without writing anything: no file, no asset copy, no source-hash update, no version.
 - On a change it recaptures again with asset copying, writes the manifest, and creates **one** version through `VersionManagerService::createVersion()` — a semver bump (keys added/removed = minor, values changed = patch) with an archive, so it can be rolled back.
 - The recapture now captures values exactly like the import (`TemplateGeneratorService::extractFieldValues()`): Assets as descriptors, relation queries skipped. `EntrySourceHasher::extractScalarFieldValues()` stored `"craft\elements\db\ElementQuery"` for every relation field, so the first sync after an import always looked changed and wrote those class names into the package. Repeated blocks are no longer de-duplicated in `requires.sections`, matching the import.
-- Verified live on rp-craft with a temporary import of Home: no difference right after import, two unchanged syncs → no version and no file change, a stale stored value → exactly one version (1.0.1, with archive), then unchanged again. Test package removed.
+- Verified live on Site7 Engine with a temporary import of Home: no difference right after import, two unchanged syncs → no version and no file change, a stale stored value → exactly one version (1.0.1, with archive), then unchanged again. Test package removed.
 
 Version rows written by the old code before this fix still have no `archivePath` and can't be rolled back.
 

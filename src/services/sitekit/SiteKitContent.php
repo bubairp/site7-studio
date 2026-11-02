@@ -277,7 +277,7 @@ class SiteKitContent extends Component
 
         // A nested entry is only live content while its field is still on
         // its owner's field layout - one left behind in a field that was
-        // removed from the layout is invisible everywhere (rp-craft: a Theme
+        // removed from the layout is invisible everywhere (Site7 Engine: a Theme
         // Settings block in the retired `themeSetup` field), and that field
         // or its entry types may no longer travel with the structure.
         $ownerLayouts = (new Query())->select(['id', 'fieldLayoutId'])->from('{{%elements}}')

@@ -2,7 +2,7 @@
 
 ## 1. Purpose
 
-A Template package is one page of the dev site (rp-craft) with its content exactly as stored, installed onto a site set up from the page's Theme (`49`). It is the third Library layer: **Theme** (structure, code, settings) → **Section packages** (blocks, `14` §15) → **Templates** (pages) → Starter Kit (Theme + Templates + demo content, roadmap step 5).
+A Template package is one page of the dev site (Site7 Engine) with its content exactly as stored, installed onto a site set up from the page's Theme (`49`). It is the third Library layer: **Theme** (structure, code, settings) → **Section packages** (blocks, `14` §15) → **Templates** (pages) → Starter Kit (Theme + Templates + demo content, roadmap step 5).
 
 Format v1 Template packages (`15`, `PageImportService` / `TemplateGeneratorService`) keep working as before. They capture scalar field values and a block outline, so they lose plugin fields, relations and nested content. Format v2 is a separate path, chosen by the presence of `template.json`.
 
@@ -24,7 +24,7 @@ Format v1 Template packages (`15`, `PageImportService` / `TemplateGeneratorServi
 - A Library block nested deeper (a CTA Banner inside another block) is required too, because the outer block's template includes it. Without it, the page fails with "Unable to find the template `_blocks/ctaBanner`".
 - Only exported blocks count, so soft-deleted leftovers are ignored.
 
-**Size:** built page packages carry full-size images. For rp-craft, 68 pages come to about 250 MB, with images repeated across pages. They are build output and are git-ignored (`/packages/template-*/`).
+**Size:** built page packages carry full-size images. For Site7 Engine, 68 pages come to about 250 MB, with images repeated across pages. They are build output and are git-ignored (`/packages/template-*/`).
 
 ## 3. Element IDs: the Library range
 
@@ -68,14 +68,14 @@ Pages of one source tree can arrive in any order, since nesting is fine. A node 
 
 ## 7. Verified
 
-2026-10-02, fresh DDEV Craft 5.10.8.1 (site7-fresh): Theme, then all 68 rp-craft Template packages, one `template/install` each.
+2026-10-02, fresh DDEV Craft 5.10.8.1 (site7-fresh): Theme, then all 68 Site7 Engine Template packages, one `template/install` each.
 
 **Install:**
 - 68/68 installed in 112 s, pulling in the Section packages they need.
 - The site's own rows start at 10,000,025, and no Library content landed at or above 10M.
 - No pending project config changes afterwards.
 
-**Pages:** all 68 return 200, the same as rp-craft. 53 have exactly rp-craft's visible text, apart from the site name and the menus (Starter Kit content). The other 15 differ only in:
+**Pages:** all 68 return 200, the same as Site7 Engine. 53 have exactly Site7 Engine's visible text, apart from the site name and the menus (Starter Kit content). The other 15 differ only in:
 - visitor reviews/comments (blog and product pages, and product lists sorted by rating),
 - the HTML sitemap plugin's link list (plugin data),
 - the order of related posts on four blog posts, probably posts tied on date (seen before in `48` §10).

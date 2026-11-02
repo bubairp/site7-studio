@@ -125,7 +125,7 @@ None confirmed beyond the general Section-package "one template file" assumption
 
 ## 15. Section package format v2 (`schema.json`, 2026-10-02)
 
-**Why:** format v1 (`fields.yaml`/`matrix.yaml`) is a simplified copy - field handles, seven writable field types, one plain tab. Real blocks lost their per-layout field handles (Craft 5 lets a layout rename a global field; v1 created a *new* field per renamed handle - 28 duplicates on rp-craft), conditions, other field types (Assets, Table, plugin fields became PlainText), nested blocks and UIDs. Measured on rp-craft's `matrixContent`: 175 field placements, 47 renamed, 20 with conditions, 63 nested Matrix fields.
+**Why:** format v1 (`fields.yaml`/`matrix.yaml`) is a simplified copy - field handles, seven writable field types, one plain tab. Real blocks lost their per-layout field handles (Craft 5 lets a layout rename a global field; v1 created a *new* field per renamed handle - 28 duplicates on Site7 Engine), conditions, other field types (Assets, Table, plugin fields became PlainText), nested blocks and UIDs. Measured on Site7 Engine's `matrixContent`: 175 field placements, 47 renamed, 20 with conditions, 63 nested Matrix fields.
 
 **What:** `SectionSchemaService::capture()` writes `schema.json` next to the v1 files: the block's entry type, every field its layout uses and - recursively - the entry types of nested Matrix fields and their fields, each as Craft's own project config with its UID, in dependency order (`items[]`: `kind` = `fields`|`entryTypes`, `uid`, `handle`, `config`). Dependencies come from `fieldUid` in layouts and a Matrix field's `settings.entryTypes` (`SectionSchemaService::references()`, unit-tested).
 
@@ -135,10 +135,10 @@ None confirmed beyond the general Section-package "one template file" assumption
 
 **Import/sync:** Import Existing Section writes `schema.json`; a block whose fields are all Shared Resources is now importable (v1 had nothing of its own to capture). Sync From Source regenerates it and treats any schema difference as a change.
 
-**Bulk:** `php craft site7-studio/import/sections [--dry-run]` imports every block type of the configured page-builder field (Settings → General → Page Builder Field lets an authoring site use its own field, e.g. rp-craft's `matrixContent`).
+**Bulk:** `php craft site7-studio/import/sections [--dry-run]` imports every block type of the configured page-builder field (Settings → General → Page Builder Field lets an authoring site use its own field, e.g. Site7 Engine's `matrixContent`).
 
 **Verified 2026-10-02:**
-- rp-craft: 27 of 27 `matrixContent` blocks imported (27 Sections, 17 Shared Resources); rp-craft unchanged - still 170 fields / 104 entry types, the only project config change is the plugin's `matrixFieldUid`, 12 content pages identical to a pre-import baseline.
-- Fresh Craft with rp-craft's plugins and no structure: installing the 27 packages through `PackageManagerService` created 78 fields + 45 entry types, **123 of 123 identical** to rp-craft's project config, 90 per-layout handles kept, 27 `_blocks` templates; installing again created nothing.
+- Site7 Engine: 27 of 27 `matrixContent` blocks imported (27 Sections, 17 Shared Resources); Site7 Engine unchanged - still 170 fields / 104 entry types, the only project config change is the plugin's `matrixFieldUid`, 12 content pages identical to a pre-import baseline.
+- Fresh Craft with Site7 Engine's plugins and no structure: installing the 27 packages through `PackageManagerService` created 78 fields + 45 entry types, **123 of 123 identical** to Site7 Engine's project config, 90 per-layout handles kept, 27 `_blocks` templates; installing again created nothing.
 
 **Blocks already in the Library (2026-10-07).** A block type that a Library package provides - installed from Commerce24 or by a Starter Kit, so it has no import-source row on this site - is listed as **In Library**, can't be selected, and `importFromEntryType()` refuses it (`43` #41).

@@ -6,7 +6,7 @@ A complete manual and scripted test plan for Site7 Studio with Commerce24. It ru
 
 | Role | Site | Commerce24 account |
 |---|---|---|
-| Author (builds and publishes the Library) | rp-craft, https://rp-craft.ddev.site (Dev Mode) | Site7 Author: Enterprise plan, key may publish, licence `C24-AUTHOR-0001` |
+| Author (builds and publishes the Library) | Site7 Engine, https://site7-engine.ddev.site (Dev Mode) | Site7 Author: Enterprise plan, key may publish, licence `C24-AUTHOR-0001` |
 | Customer (installs from the Library) | site7-fresh, https://site7-fresh.ddev.site: new Craft 5.10.8.1, empty Library | Demo Customer: Business plan, licences `C24-DEMO-0001/0002` |
 | Backend | Commerce24, https://commerce24.ddev.site | `/admin` (see `55` §2.1) |
 
@@ -18,8 +18,8 @@ Connecting a site: `55`. **How:** B = in the browser (Chrome), S = script or con
 
 | # | Case | Steps | Expected | How | Result |
 |---|---|---|---|---|---|
-| A1 | Test connection | Settings → Commerce → Test Connection | "Connected to Commerce24." | B | ✅ rp-craft |
-| A2 | Connection status | Account & License → Overview | Connected, plan, licence and subscription status, counts | B | ✅ rp-craft (Enterprise / Active / 97 packages) |
+| A1 | Test connection | Settings → Commerce → Test Connection | "Connected to Commerce24." | B | ✅ Site7 Engine |
+| A2 | Connection status | Account & License → Overview | Connected, plan, licence and subscription status, counts | B | ✅ Site7 Engine (Enterprise / Active / 97 packages) |
 | A3 | Activate licence | License → enter key → Activate | Status Active, the site's domain under Activated Domains | S, B | ✅ both sites |
 | A4 | Another account's key | Activate a key from another customer | Refused: "Commerce24: That license key is not on your account. (HTTP 422)" | S | ✅ |
 | A5 | Website limit | Starter plan (1 site): activate one key on a 2nd site | Refused (422) until deactivated elsewhere | T | ✅ |
@@ -33,7 +33,7 @@ Connecting a site: `55`. **How:** B = in the browser (Chrome), S = script or con
 | A13 | Wrong or revoked API key | Revoke the key in the admin, reload | 401, the plugin shows Commerce24's message | T | ✅ |
 | A14 | Clear error messages | Any refused request | "Commerce24: <reason> (HTTP n)", not "Could not reach" | S | ✅ (fixed 2026-10-05) |
 
-## B. Author: Library and publishing (rp-craft, Dev Mode)
+## B. Author: Library and publishing (Site7 Engine, Dev Mode)
 
 | # | Case | Steps | Expected | How | Result |
 |---|---|---|---|---|---|
@@ -60,14 +60,14 @@ Connecting a site: `55`. **How:** B = in the browser (Chrome), S = script or con
 | C4 | Check | Install → Check | Lists what will be downloaded and installed | B | ✅ 91 packages, 248.9 MB |
 | C5 | Install the kit | Install → Install | Job page: download (signature checked each), Theme (Composer, plugins, structure, settings), pages, menus, frontend build | B | ✅ "Starter Kit installed." (after the fixes in C6, C12, C13) |
 | C6 | Setup before install | Run Setup (creates `site7Components`) first, then install the kit | The Theme replaces Setup's empty field | B | ❌ → ✅ It stopped with "fields 'site7Components' already exists here with a different UID"; fixed in `ThemeSchemaService` (placeholder replaced) |
-| C7 | Pages work | Open the site's pages | 200, same content as rp-craft | S, B | ✅ 68 pages 200 (4 category URLs 301, same as rp-craft); text matches rp-craft except the site name and the Wheelform reCAPTCHA (its key is never copied) |
+| C7 | Pages work | Open the site's pages | 200, same content as Site7 Engine | S, B | ✅ 68 pages 200 (4 category URLs 301, same as Site7 Engine); text matches Site7 Engine except the site name and the Wheelform reCAPTCHA (its key is never copied) |
 | C8 | Library after install | Dashboard, Library | All packages enabled and signed | B, S | ✅ 21 Sections, 68 Templates, 1 Theme, 1 kit: 91 enabled, all `verified` |
 | C12 | Re-run after a stopped install | An install stopped after the plugin step; Install again | Already installed plugins are skipped | B | ❌ → ✅ It stopped with "plugin ai-chat failed: AI Chat is already installed"; `ThemeInstaller` now skips installed plugins (as `ThemeUpdater` already did) |
 | C13 | Package row without its folder | A download was interrupted, its folder removed, its row left; Install again | The download restores the folder | B | ❌ → ✅ The import called it a conflict and skipped it while the log said "Downloaded", then the kit "installed" no pages. Now a row without a folder is restored, and `KitInstaller::applyKit()` stops if the kit's folder is missing |
 | C14 | After install on the customer site | Updates; Account & License; Settings → Test Connection; entry → Add Section | Up to date; Connected / plan / Active; "Connected to Commerce24."; Content Browser | B | ✅ ⚠️ Overview shows "Package Usage 91 / 20": the plan's package limit is shown, not enforced |
-| C9 | Updates | rp-craft publishes a change; customer → Updates | Newer versions listed; update keeps local edits | S | ✅ 31 updated on the previous site (Theme, kit, 29 Templates) |
+| C9 | Updates | Site7 Engine publishes a change; customer → Updates | Newer versions listed; update keeps local edits | S | ✅ 31 updated on the previous site (Theme, kit, 29 Templates) |
 | C10 | Signatures | Every downloaded package | `signatureStatus` verified, key `c24-local`, signed price kept | S | ✅ kit `verifiedPricingType` premium |
-| C11 | Page builder | Entry → Add Section → Content Browser | Sections and Templates tabs, insert works | B | ✅ on rp-craft (27 Sections; no Insert Pattern) |
+| C11 | Page builder | Entry → Add Section → Content Browser | Sections and Templates tabs, insert works | B | ✅ on Site7 Engine (27 Sections; no Insert Pattern) |
 
 ## D. Commerce24 admin
 
@@ -75,7 +75,7 @@ Connecting a site: `55`. **How:** B = in the browser (Chrome), S = script or con
 |---|---|---|---|---|---|
 | D1 | Login | Password, or `commerce24:admin-link` | Admin dashboard | B, T | ✅ |
 | D2 | Customers | Customers → customer | Plan, licences, purchases, API keys, downloads | B | ✅ |
-| D3 | Package price | Packages → change price | The catalog changes; non-entitled sites see the package locked | B | ✅ accordion premium → rp-craft "Locked", back to free |
+| D3 | Package price | Packages → change price | The catalog changes; non-entitled sites see the package locked | B | ✅ accordion premium → Site7 Engine "Locked", back to free |
 | D4 | Purchase | Customer → Add purchase | The package becomes downloadable for that customer | T | ✅ |
 | D5 | API key | Create / Revoke | Shown once; a revoked key gets 401 | T | ✅ |
 | D6 | Portal links | Portal URL | Signed; an unsigned or changed id gets 403 | T | ✅ |
@@ -94,7 +94,7 @@ Connecting a site: `55`. **How:** B = in the browser (Chrome), S = script or con
 
 | # | Suite | Command | Result |
 |---|---|---|---|
-| F1 | Plugin unit tests | `ddev exec 'cd plugins/site7-studio && php ../../vendor/bin/codecept run unit -c codeception.yml'` (in rp-craft) | ✅ 198 tests |
+| F1 | Plugin unit tests | `ddev exec 'cd plugins/site7-studio && php ../../vendor/bin/codecept run unit -c codeception.yml'` (in Site7 Engine) | ✅ 198 tests |
 | F2 | Commerce24 feature tests | `ddev exec php artisan test` (in commerce24) | ✅ 14 tests |
 
 ## Run of 2026-10-06 (new site `site7-qa`)
@@ -125,7 +125,7 @@ A second fresh customer site, https://site7-qa.ddev.site (Craft 5.10.8.1, empty 
 | G21 | Shared Resources on a fresh site with the kit installed | ❌ → ✅ listed only 2 (from an accidental import); now the 11 shared fields the installed blocks use (`43` #42) |
 | G22 | Plan changes: Business → Professional → (14 days later) → Business, then cancel and renew | ✅ the paid kit is disabled and re-enabled, site and blocks untouched, Extra Packages follows the plan (0/50 → 0/20 → 0/50). ❌ → ✅ "Remove Now" was offered for the kit after 14 days; now refused (`43` #43) |
 | G23 | After a downgrade, where the customer sees it (manual test) | ❌ → ✅ only in the one-time message; now a banner on the Dashboard and Account & License, a note on the package page, and the Packages section (`43` #44) |
-| G24 | Page packs: 9 built on rp-craft (`51` §2a), 75 packages priced premium and published; plans set (`24` §10c) | ✅ Commerce24 suite 15 tests; Starter covers 15 packages, Business 99 |
+| G24 | Page packs: 9 built on Site7 Engine (`51` §2a), 75 packages priced premium and published; plans set (`24` §10c) | ✅ Commerce24 suite 15 tests; Starter covers 15 packages, Business 99 |
 | G25 | Fresh site7-qa on Starter: Install screen → Blog Pack | ✅ Theme + 10 pages + 3 blocks, no menus; `/blogs`, a post and an author page 200; Pricing, Products and RP Craft "Locked: Business"; Extra Packages 0 / 5. ❌ → ✅ the pages were refused: the plugin only knew the plan's own list, not what the pack brings |
 | G26 | Business: Account & License → Packages → Install Pricing Pack | ✅ page, its blocks, `/price` 200; menus untouched |
 | G27 | Business → Starter → Professional → Business | ✅ Pricing Pack, its page and Accordion, Pricing and Compare disabled with the 14-day date, Blog Pack stays; Professional re-enables Accordion only; Business the rest. ❌ → ✅ Extra Packages "5 / 5": packages the plan disabled counted |
@@ -136,10 +136,10 @@ A second fresh customer site, https://site7-qa.ddev.site (Craft 5.10.8.1, empty 
 | G31 | Then Business + Pricing Pack | ✅ Packages, Package Features, Feature Groups added with their content; `/price` 200; Products, Services still absent. `/contact` was a 500 without the Contact page; the Default Kit brings it (G33) |
 | G32 | Theme and full kit renamed "Site7 Theme" / "Site7 Full Kit" (`library/rename`, handles unchanged) | ✅ published as 1.1.4 / 2.0.6; a rebuild keeps the name |
 | G33 | Default Kit (`51` §2b) on fresh site7-qa, Starter: Install → Blog Pack only | ✅ the Default Kit installs first (Theme, Home, About Us, Contact, 14 menu items), then the pack; 20 sections; header menu Home / About Us / Contact; `/`, `/about-us`, `/contact`, `/blogs`, a post 200, `/price` 404. Fixes the manual test's empty Home, missing menu and Contact error (a site with packs and no kit) |
-| G34 | New site `site7-repo` (2026-10-08): fresh Craft, Site7 Studio installed with Composer from its Git repository (not from rp-craft), Commerce24 connected (Business) | ✅ plugin installs and connects. ❌ → ✅ the Default Kit was refused: the repository's kit had no pages (`KitInstaller::validateKit()` now downloads them) |
+| G34 | New site `site7-repo` (2026-10-08): fresh Craft, Site7 Studio installed with Composer from its Git repository (not from Site7 Engine), Commerce24 connected (Business) | ✅ plugin installs and connects. ❌ → ✅ the Default Kit was refused: the repository's kit had no pages (`KitInstaller::validateKit()` now downloads them) |
 | G35 | The same site: Install → Default Kit | ❌ → ✅ the Theme stopped on `plugins/site7-studio` (and would have replaced the site's composer files), then used the repository's older Theme copy, then Composer refused the merged `repositories` (`49` §2d, `43` #46). Now: Theme 1.1.5 installs, its 3 plugin folders (`plugins/rp/...`) are copied and installed as copies, Site7 Studio stays `dev-main` from Git; 16 sections, menu Home / About Us / Contact, `/`, `/about-us`, `/contact`, `/payment-demo`, `/sitemap` 200; SEO and Wheel Form installed |
 | G36 | Then Blog Pack | ✅ 20 sections, menu unchanged (14 items), blog pages 200. Open: the Library lives in `vendor/site7/studio/packages`, so downloads show as changes there and a later `composer update` of Site7 Studio refuses or discards them; a Theme install that fails in `composer install` leaves the Theme's `config/app.php` behind (console broken until restored from the backup) |
-| G37 | Library out of `vendor/`, repository without packages (`06` §8, `43` #47): a new `site7-repo` from the repository at `7829b2f` | ✅ plugin installs with 0 packages, Library starts empty in `storage/site7-studio/packages`; Default Kit downloads 11 packages, Blog Pack 13 (Library 24, `vendor/` 0, no changes in `vendor/`); **`composer reinstall site7/studio` replaces the plugin folder and the Library stays the same (24, same list)**; all plugins enabled, 20 sections, `/`, `/about-us`, `/contact`, `/blogs`, a post, `/payment-demo` 200; 0 updates. rp-craft unchanged (Library in `plugins/site7-studio/packages`, found by the kit and Theme checks) |
+| G37 | Library out of `vendor/`, repository without packages (`06` §8, `43` #47): a new `site7-repo` from the repository at `7829b2f` | ✅ plugin installs with 0 packages, Library starts empty in `storage/site7-studio/packages`; Default Kit downloads 11 packages, Blog Pack 13 (Library 24, `vendor/` 0, no changes in `vendor/`); **`composer reinstall site7/studio` replaces the plugin folder and the Library stays the same (24, same list)**; all plugins enabled, 20 sections, `/`, `/about-us`, `/contact`, `/blogs`, a post, `/payment-demo` 200; 0 updates. Site7 Engine unchanged (Library in `plugins/site7-studio/packages`, found by the kit and Theme checks) |
 | G10 | Unit tests (F1) | ✅ 229 tests (2026-10-08) |
 
 ## Findings from this run

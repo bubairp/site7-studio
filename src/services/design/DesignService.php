@@ -155,7 +155,7 @@ class DesignService
                     $design = $candidate;
                 }
             }
-            // On disk: installed, or authored here (rp-craft builds designs from designs/<handle>).
+            // On disk: installed, or authored here (Site7 Engine builds designs from designs/<handle>).
             if (!$design || !$design['onDisk']) {
                 throw new \Exception("The design '{$handle}' isn't installed on this site.");
             }
