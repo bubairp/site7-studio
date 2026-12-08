@@ -226,7 +226,7 @@ class BlockLooksTest extends Unit
         $this->assertSame('demoBlock', $looks->entryTypeHandle('demo-block'));
     }
 
-    public function testAnInvalidPackageIsLeftOutOfTheCatalog(): void
+    public function testABlockWithInvalidLooksIsListedWithoutThem(): void
     {
         $library = $this->tmpLibrary();
         $data = $this->looks();
@@ -235,7 +235,28 @@ class BlockLooksTest extends Unit
 
         $errors = [];
         $catalog = (new BlockLooks($library))->catalog($errors);
-        $this->assertSame([], $catalog['blocks']);
+        $this->assertSame(['demo-block'], array_column($catalog['blocks'], 'handle'));
+        $this->assertSame([], $catalog['blocks'][0]['looks']);
         $this->assertSame(['demo-block: exactly one look must have "default": true (0 do).'], $errors);
+    }
+
+    public function testEveryBlockPackageIsInTheCatalogWithOrWithoutLooks(): void
+    {
+        $library = $this->tmpLibrary();
+        unlink("{$library}/demo-block/looks.json");
+        mkdir("{$library}/demo-block/preview", 0777, true);
+        file_put_contents("{$library}/demo-block/preview/preview.png", 'png');
+        // Not a block: a package of another type is never listed
+        mkdir("{$library}/demo-kit");
+        copy("{$library}/demo-block/schema.json", "{$library}/demo-kit/schema.json");
+        file_put_contents("{$library}/demo-kit/manifest.json", json_encode(['handle' => 'demo-kit', 'type' => 'starterkit']));
+
+        $errors = [];
+        $catalog = (new BlockLooks($library))->catalog($errors);
+        $this->assertSame([], $errors);
+        $this->assertSame(['demo-block'], array_column($catalog['blocks'], 'handle'));
+        $this->assertSame([], $catalog['blocks'][0]['looks']);
+        $this->assertSame('preview/preview.png', $catalog['blocks'][0]['preview']);
+        $this->assertSame([], (new BlockLooks($library))->handles(), 'handles() still lists only packages with looks');
     }
 }

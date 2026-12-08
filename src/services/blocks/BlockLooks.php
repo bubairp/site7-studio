@@ -31,6 +31,9 @@ class BlockLooks
     /** Screenshot of a look, relative to the package: preview/looks/<key>.png */
     public const PREVIEW_DIR = 'preview/looks';
 
+    /** The block's own screenshot, relative to the package */
+    public const BLOCK_PREVIEW = 'preview/preview.png';
+
     /** Same rule as package handles (docs/07) */
     public const KEY_PATTERN = '/^[a-z0-9]+(-[a-z0-9]+)*$/';
 
@@ -131,39 +134,54 @@ class BlockLooks
         return $item['handle'] ?? null;
     }
 
+    /** Handles of every block package (manifest type "section" with a schema.json), sorted. */
+    public function blockHandles(): array
+    {
+        $handles = [];
+        foreach (glob($this->packagesPath() . '/*/' . SectionSchemaService::FILE) ?: [] as $file) {
+            $dir = dirname($file);
+            $ignored = [];
+            $manifest = self::readJson($dir . '/manifest.json', $ignored);
+            if (is_array($manifest) && ($manifest['type'] ?? null) === 'section') {
+                $handles[] = basename($dir);
+            }
+        }
+        sort($handles, SORT_STRING);
+
+        return $handles;
+    }
+
     /**
-     * The catalogue (blocks/catalog, site7-blocks.json): every block package with
-     * a valid looks.json, sorted by handle. Packages with errors are left out and
-     * returned in $errors.
+     * The catalogue (blocks/catalog, site7-blocks.json): every block package, sorted
+     * by handle, with its looks (none when it has no looks.json). A block whose
+     * looks.json has errors is listed without looks and the errors go in $errors.
      *
      * @param string[] $errors
      */
     public function catalog(array &$errors = []): array
     {
         $blocks = [];
-        foreach ($this->handles() as $handle) {
-            $problems = $this->check($handle);
-            if ($problems) {
-                array_push($errors, ...$problems);
-                continue;
-            }
-            $blocks[] = $this->catalogEntry($handle);
+        foreach ($this->blockHandles() as $handle) {
+            $problems = is_file($this->packagesPath() . "/{$handle}/" . self::FILE) ? $this->check($handle) : [];
+            array_push($errors, ...$problems);
+            $blocks[] = $this->catalogEntry($handle, !$problems);
         }
 
         return ['formatVersion' => 1, 'blocks' => $blocks];
     }
 
-    /** One valid block package's catalogue entry. */
-    public function catalogEntry(string $handle): array
+    /** One block package's catalogue entry; looks only when $withLooks and it has a looks.json. */
+    public function catalogEntry(string $handle, bool $withLooks = true): array
     {
         $dir = $this->packagesPath() . '/' . $handle;
         $loaded = $this->load($handle);
-        $schema = $loaded['schema'];
+        $schema = $loaded['schema'] ?? [];
         $manifest = (new ManifestReader())->read($dir) ?? [];
+        $lookList = $withLooks && is_array($loaded['looks']) ? ($loaded['looks']['looks'] ?? []) : [];
 
         $styleFields = [];
         $looks = [];
-        foreach ($loaded['looks']['looks'] as $look) {
+        foreach ($lookList as $look) {
             $values = $look['values'];
             ksort($values, SORT_STRING);
             foreach (array_keys($values) as $path) {
@@ -183,9 +201,11 @@ class BlockLooks
 
         return [
             'handle' => $handle,
-            'entryType' => self::entryTypeItem($schema, (string)$schema['entryType'])['handle'] ?? null,
+            'entryType' => self::entryTypeItem($schema, (string)($schema['entryType'] ?? ''))['handle'] ?? null,
             'name' => (string)($manifest['name'] ?? $handle),
+            'category' => (string)($manifest['category'] ?? ''),
             'description' => (string)($manifest['description'] ?? ''),
+            'preview' => is_file("{$dir}/" . self::BLOCK_PREVIEW) ? self::BLOCK_PREVIEW : null,
             'version' => (string)($manifest['version'] ?? ''),
             'styleFields' => array_values($styleFields),
             'looks' => $looks,

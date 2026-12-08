@@ -45,13 +45,15 @@ A look sets only the fields it names; anything else keeps the block's own value.
 
 ```
 ddev craft site7-studio/blocks/check                  # every looks.json; exit 65 (DATAERR) on errors
-ddev craft site7-studio/blocks/catalog [--out=<path>] # writes the catalogue
+ddev craft site7-studio/blocks/catalog [--out=<path>] [--images=<dir>] # writes the catalogue (and copies its screenshots)
 ddev craft site7-studio/blocks/preview-urls           # the preview URL of every look
 ```
 
 Separate from `library/catalog` (the Commerce24 package catalogue).
 
-**The catalogue**, `site7-blocks.json`, default `@storage/site7-studio/site7-blocks.json` (a generated file, outside the plugin and Git; `--out` writes anywhere): `{formatVersion: 1, blocks: [...]}`, one entry per block package with a valid `looks.json`, sorted by handle: `handle`, `entryType`, `name`, `description`, `version` (from the manifest), `styleFields` (the fields any look sets, sorted by path: `path`, `handle`, `name`, `type`, `options` `[{value,label}]`, `default`) and `looks` (authored order; `values` sorted; `preview`: `preview/looks/<key>.png` relative to the package when that file exists, else null). Deterministic: the same files give the same bytes. A package with errors is left out and the command exits non-zero.
+**The catalogue**, `site7-blocks.json`, default `@storage/site7-studio/site7-blocks.json` (a generated file, outside the plugin and Git; `--out` writes anywhere): `{formatVersion: 1, blocks: [...]}`, one entry per **block package** (manifest `type: section` with a `schema.json`; since 2026-12-08 also those without looks), sorted by handle: `handle`, `entryType`, `name`, `category`, `description`, `version` (from the manifest), `preview` (`preview/preview.png` when the package has one, else null), `styleFields` (the fields any look sets, sorted by path: `path`, `handle`, `name`, `type`, `options` `[{value,label}]`, `default`) and `looks` (authored order; `values` sorted; `preview`: `preview/looks/<key>.png` relative to the package when that file exists, else null). Deterministic: the same files give the same bytes. A block whose `looks.json` has errors is listed with `looks: []` and the command exits non-zero. `--images=<dir>` copies every screenshot the catalogue points at to `<dir>/<handle>/<same path>`.
+
+**The intake** imports it with `php artisan site7:catalog <site7-blocks.json> --images=<dir>` (its `resources/data/site7-blocks.json` and `public/images/site7-blocks/`); a section there saves the block's layout name and a look key.
 
 ## 5. Preview route (`controllers/LookPreviewController`, `services/blocks/LookPreview`)
 
