@@ -23,6 +23,20 @@
                 "button.colorPalette": "primary",
                 "rounded": true
             }
+        },
+        {
+            "key": "dark",
+            "label": "Dark box",
+            "description": "Centred light text on the darkest colour of the site's colour library, primary-colour buttons.",
+            "values": {
+                "blockStyle.typography.align": "center",
+                "blockStyle.background.themeDark": true,
+                "ctaBoxBackgroundColor": {
+                    "colour": "darkest"
+                },
+                "button.colorPalette": "primary",
+                "rounded": true
+            }
         }
     ]
 }

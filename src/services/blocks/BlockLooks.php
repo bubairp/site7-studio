@@ -19,7 +19,10 @@ use site7\studio\services\ManifestReader;
  * nested Matrix fields to a field of a nested entry type
  * ("accordionStyle.accordionDisplayStyle", "blockStyle.background.themeDark").
  * Only style fields can be set: Dropdown, Radio Buttons and Button Group values
- * must be one of the field's option values, Lightswitch values booleans.
+ * must be one of the field's option values, Lightswitch values booleans. An
+ * Entries field that picks a colour from the colour library takes
+ * {"colour": "darkest"}, "lightest" or a colour entry's slug (an entry id
+ * differs per site): see colourId().
  *
  * Invalid data comes back as a list of error strings, never an exception.
  * Reads files only - no Craft app needed except for the catalogue's manifest
@@ -46,6 +49,9 @@ class BlockLooks
     ];
 
     private const MATRIX = 'craft\\fields\\Matrix';
+
+    /** An Entries field: a look sets it to a colour of the colour library */
+    private const ENTRIES = 'craft\\fields\\Entries';
 
     private ?string $packagesPath;
 
@@ -295,6 +301,13 @@ class BlockLooks
             return $resolved['error'];
         }
         $field = $resolved['field'];
+        if ($field['type'] === 'colour') {
+            $want = is_array($value) && count($value) === 1 ? ($value['colour'] ?? null) : null;
+
+            return is_string($want) && preg_match(self::KEY_PATTERN, $want)
+                ? null
+                : "\"{$path}\" is a colour: the value must be {\"colour\": \"darkest\"}, \"lightest\" or a colour's slug.";
+        }
         if ($field['type'] === 'lightswitch') {
             return is_bool($value) ? null : "\"{$path}\" is a lightswitch: the value must be true or false.";
         }
@@ -310,7 +323,7 @@ class BlockLooks
      * The style field at $path on the block (see the class comment for paths).
      *
      * @return array{field: array}|array{error: string} field: path, handle, name,
-     *   type (dropdown|radioButtons|buttonGroup|lightswitch), options [{value,label}], default
+     *   type (dropdown|radioButtons|buttonGroup|lightswitch|colour), options [{value,label}], default
      */
     public static function resolveField(array $schema, string $path): array
     {
@@ -347,14 +360,16 @@ class BlockLooks
                 continue;
             }
 
-            $type = self::STYLE_TYPES[$class] ?? null;
+            $type = self::STYLE_TYPES[$class] ?? ($class === self::ENTRIES ? 'colour' : null);
             if ($type === null) {
-                return ['error' => "\"{$path}\" is not a style field (" . ($class ?: 'unknown type') . '); looks set only dropdown, radio, button group and lightswitch fields.'];
+                return ['error' => "\"{$path}\" is not a style field (" . ($class ?: 'unknown type') . '); looks set only dropdown, radio, button group, lightswitch and colour fields.'];
             }
             $options = [];
             $default = null;
             if ($type === 'lightswitch') {
                 $default = (bool)($settings['default'] ?? false);
+            } elseif ($type === 'colour') {
+                // options come from the site's colour library, not the schema
             } else {
                 foreach ((array)($settings['options'] ?? []) as $option) {
                     if (!is_array($option) || isset($option['optgroup']) || !array_key_exists('value', $option)) {
@@ -416,6 +431,62 @@ class BlockLooks
         }
 
         return null;
+    }
+
+    /**
+     * The colour library entry a look's colour value picks for an Entries field
+     * (entries of its sections that have a `colorcode`): the one with that slug,
+     * else for "darkest" / "lightest" the lowest / highest luminance. Null when
+     * the field isn't a colour library or nothing fits.
+     */
+    public static function colourId(\craft\fields\Entries $field, string $want, ?int $siteId = null): ?int
+    {
+        $sections = [];
+        foreach (is_array($field->sources) ? $field->sources : [] as $source) {
+            if (is_string($source) && str_starts_with($source, 'section:')) {
+                $section = Craft::$app->getEntries()->getSectionByUid(substr($source, 8));
+                if ($section) {
+                    $sections[] = $section->handle;
+                }
+            }
+        }
+        $entries = $sections ? \craft\elements\Entry::find()->section($sections)->siteId($siteId)->status(null)->all() : [];
+        if (!$entries || !$entries[0]->getFieldLayout()?->getFieldByHandle('colorcode')) {
+            return null;
+        }
+        $best = null;
+        $bestLuminance = null;
+        foreach ($entries as $entry) {
+            if ($entry->slug === $want) {
+                return (int)$entry->id;
+            }
+            $luminance = self::luminance((string)$entry->getFieldValue('colorcode'));
+            if ($luminance !== null && in_array($want, ['darkest', 'lightest'], true)
+                && ($bestLuminance === null || ($want === 'darkest' ? $luminance < $bestLuminance : $luminance > $bestLuminance))) {
+                [$best, $bestLuminance] = [(int)$entry->id, $luminance];
+            }
+        }
+
+        return $best;
+    }
+
+    /** Relative luminance (WCAG) of #rgb / #rrggbb, 0 to 1; null for anything else. */
+    public static function luminance(string $hex): ?float
+    {
+        $hex = ltrim(trim($hex), '#');
+        if (preg_match('/^[0-9a-f]{3}$/i', $hex)) {
+            $hex = $hex[0] . $hex[0] . $hex[1] . $hex[1] . $hex[2] . $hex[2];
+        }
+        if (!preg_match('/^[0-9a-f]{6}$/i', $hex)) {
+            return null;
+        }
+        $channel = static function (string $part): float {
+            $c = hexdec($part) / 255;
+
+            return $c <= 0.03928 ? $c / 12.92 : (($c + 0.055) / 1.055) ** 2.4;
+        };
+
+        return 0.2126 * $channel(substr($hex, 0, 2)) + 0.7152 * $channel(substr($hex, 2, 2)) + 0.0722 * $channel(substr($hex, 4, 2));
     }
 
     private static function entryTypeItem(array $schema, string $uid): ?array

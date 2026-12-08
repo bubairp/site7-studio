@@ -259,4 +259,13 @@ class BlockLooksTest extends Unit
         $this->assertSame('preview/preview.png', $catalog['blocks'][0]['preview']);
         $this->assertSame([], (new BlockLooks($library))->handles(), 'handles() still lists only packages with looks');
     }
+
+    /** "darkest" / "lightest" colour values compare the colour library's colours by luminance */
+    public function testLuminance(): void
+    {
+        $this->assertEqualsWithDelta(1.0, BlockLooks::luminance('#fff'), 0.0001);
+        $this->assertEqualsWithDelta(0.0, BlockLooks::luminance('000000'), 0.0001);
+        $this->assertLessThan(BlockLooks::luminance('#f6efe1'), BlockLooks::luminance('#2a2b2f'));
+        $this->assertNull(BlockLooks::luminance('primary'));
+    }
 }

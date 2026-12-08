@@ -29,6 +29,19 @@
                 "aspectRatio": "square",
                 "imageBorderRounded": true
             }
+        },
+        {
+            "key": "on-dark",
+            "label": "Image left, dark section",
+            "description": "Image on the left, light text on the right, the whole section on the darkest colour of the site's colour library.",
+            "values": {
+                "sideSwitch": false,
+                "aspectRatio": "default",
+                "blockStyle.background.themeDark": true,
+                "blockStyle.background.colorLibrary": {
+                    "colour": "darkest"
+                }
+            }
         }
     ]
 }

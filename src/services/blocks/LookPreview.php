@@ -188,6 +188,13 @@ TWIG;
     {
         $handle = array_shift($segments);
         if (!$segments) {
+            $want = is_array($value) ? ($value['colour'] ?? null) : null;
+            if (is_string($want)) {
+                // a colour of the colour library, by slug or darkest / lightest
+                $field = $entry->getFieldLayout()?->getFieldByHandle($handle);
+                $id = $field instanceof \craft\fields\Entries ? BlockLooks::colourId($field, $want, $entry->siteId) : null;
+                $value = $id !== null ? [$id] : [];
+            }
             $entry->setFieldValue($handle, $value);
             return;
         }

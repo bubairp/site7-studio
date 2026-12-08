@@ -31,7 +31,7 @@ One file per block package, beside `schema.json`. Unlike the rest of `packages/`
 - `label`, `description`: what the intake shows.
 - `default`: exactly one look has `true` - the look a section gets when nothing else is chosen.
 - `values`: field handle → value. The handle is **the block's name for the field** (the field layout's handle override when there is one: Products' `productPerRow`, whose field is `columnSlidePerRow`). A dotted path goes through nested Matrix fields to a field of the nested entry type: `blockStyle.background.themeDark`, `button.colorPalette` (set on every nested entry of that field that has the field).
-- **Only style fields**: Dropdown, Radio Buttons, Button Group (value: one of the field's option *values* - `schema.json` keeps options in Craft's packed `__assoc__` form, unpacked with `ProjectConfig::unpackAssociativeArray()`), Lightswitch (value: `true`/`false`). Text, assets, relations (colour library entries) can't be in a look - content stays the client's.
+- **Only style fields**: Dropdown, Radio Buttons, Button Group (value: one of the field's option *values* - `schema.json` keeps options in Craft's packed `__assoc__` form, unpacked with `ProjectConfig::unpackAssociativeArray()`), Lightswitch (value: `true`/`false`), and an Entries field that picks from the colour library (value: `{"colour": "darkest"}`, `"lightest"` or a colour entry's slug - an entry id differs per site; catalogue type `colour`). The colour is resolved on each site: the entry with that slug, else the darkest / lightest `colorcode` by luminance (`BlockLooks::colourId()`; Agent 7's build and Page Studio do the same). Text, assets and other relations can't be in a look - content stays the client's.
 
 A look sets only the fields it names; anything else keeps the block's own value.
 
@@ -84,7 +84,7 @@ For screenshots. **Dev Mode and an admin only**; anyone else, and an unknown blo
 
 ## 7. Notes and known gaps
 
-- **No "dark" look for Image with Text or CTA Banner yet.** `blockStyle.background.themeDark` only switches the text to light; the dark background itself comes from the background entry's colour-library relation, which a look can't set (style fields only). The first drafts (`on-dark`, `dark`) rendered light text on a light background and were dropped. A dark look needs a way to point at a colour-library entry (e.g. by role) — see §8.
+- **Dark looks:** CTA Banner `dark` (box `ctaBoxBackgroundColor` darkest, `blockStyle.background.themeDark`) and Image with Text `on-dark` (`blockStyle.background.colorLibrary` darkest plus `themeDark`). On a site whose colour library has no colour with a `colorcode`, the colour stays empty: Agent 7's build adds a to-do, Page Studio lists it to set by hand. The theme's `.split-text` takes the light text colour in a dark section (sections.css).
 
 - A look only shows what the instance's content allows: Accordion "with-image" on a block with no image shows no image; a CTA whose colour-library background entry has "Theme dark" on stays dark in the "light" looks (the template reads that before `blockStyle`).
 - `_blocks/heroBannerItem.twig` (a hero item placed in the page builder) ignores the item's `themeDark`; only the home hero layouts 1-2 use it.
