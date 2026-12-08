@@ -91,11 +91,11 @@ TWIG;
      * The preview page's HTML, or null when the block, the look or a real
      * instance of the block doesn't exist.
      */
-    public function render(string $blockHandle, string $lookKey, ?string $heroLayout = null): ?string
+    public function render(string $blockHandle, string $lookKey, ?string $heroLayout = null, ?int $instanceId = null): ?string
     {
         $look = $this->looks->look($blockHandle, $lookKey);
         $entryType = $look ? $this->looks->entryTypeHandle($blockHandle) : null;
-        $instance = $entryType ? $this->findInstance($entryType) : null;
+        $instance = $entryType ? $this->findInstance($entryType, $instanceId) : null;
         if ($instance === null) {
             return null;
         }
@@ -131,11 +131,19 @@ TWIG;
 
     /**
      * The first real instance of a block: [owner page, block entry], or null.
+     * With $instanceId, that block (when it is of this type), else null.
      *
      * @return array{0: Entry, 1: Entry}|null
      */
-    public function findInstance(string $entryTypeHandle): ?array
+    public function findInstance(string $entryTypeHandle, ?int $instanceId = null): ?array
     {
+        if ($instanceId !== null) {
+            $block = Entry::find()->id($instanceId)->type($entryTypeHandle)->one();
+            $owner = $block?->getOwner();
+
+            return $block && $owner instanceof Entry ? [$owner, $block] : null;
+        }
+
         if ($entryTypeHandle === self::HERO_ENTRY_TYPE) {
             $home = Entry::find()->section(self::HERO_SECTION)->one();
             $slides = $home?->getFieldValue(self::HERO_FIELD);

@@ -1,0 +1,40 @@
+{
+    "block": "image-gallery",
+    "looks": [
+        {
+            "key": "grid",
+            "label": "Grid, 3 per row",
+            "description": "The images in a grid, three per row on desktop; each opens larger.",
+            "default": true,
+            "values": {
+                "galleryDisplayView": "gridView",
+                "galleryPerRow": "3"
+            }
+        },
+        {
+            "key": "slider",
+            "label": "Slider",
+            "description": "The images in a sliding row with arrows, three visible on desktop.",
+            "values": {
+                "galleryDisplayView": "sliderView",
+                "galleryPerRow": "3"
+            }
+        },
+        {
+            "key": "thumbs",
+            "label": "Large slider with thumbnails",
+            "description": "One wide image at a time, with small thumbnails below to pick the next.",
+            "values": {
+                "galleryDisplayView": "thumbsGallery"
+            }
+        },
+        {
+            "key": "collage",
+            "label": "Collage",
+            "description": "The images in a collage of mixed sizes, in groups of five.",
+            "values": {
+                "galleryDisplayView": "collageView"
+            }
+        }
+    ]
+}

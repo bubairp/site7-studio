@@ -58,15 +58,17 @@ Separate from `library/catalog` (the Commerce24 package catalogue).
 ## 5. Preview route (`controllers/LookPreviewController`, `services/blocks/LookPreview`)
 
 ```
-/actions/site7-studio/look-preview?block=<package handle>&look=<key>[&layout=sliderLayout1|2|3]
+/actions/site7-studio/look-preview?block=<package handle>&look=<key>[&layout=sliderLayout1|2|3][&instance=<block id>]
 ```
 
 For screenshots. **Dev Mode and an admin only**; anyone else, and an unknown block/look or a block with no instance on the site, gets a 404 (the action allows anonymous requests so a logged-out visitor gets the 404, not a login redirect).
 
-- **Instance**: the first enabled block of that entry type in the page builder field (`Settings::getMatrixFieldId()`, else `matrixContent`) on the **Block library** page - the entry whose UID is in `packages/template-standard-pages-blocks/template.json` (`entryUid`), else slug `blocks` - else on any page. `heroBannerItem` is the exception: its style field (`themeDark`) only takes effect in the home hero, so it's the home page's `heroBannerSlider` item, rendered as `home.twig` does (`_includes/hero-banner/index`), with the page's Banner Layout set in memory to layout 1 unless `layout=` says otherwise (layout 3 is always dark).
+- **Instance**: the first enabled block of that entry type in the page builder field (`Settings::getMatrixFieldId()`, else `matrixContent`) on the **Block library** page - the entry whose UID is in `packages/template-standard-pages-blocks/template.json` (`entryUid`), else slug `blocks` - else on any page. `heroBannerItem` is the exception: its style field (`themeDark`) only takes effect in the home hero, so it's the home page's `heroBannerSlider` item, rendered as `home.twig` does (`_includes/hero-banner/index`), with the page's Banner Layout set in memory to layout 1 unless `layout=` says otherwise (layout 3 is always dark). `instance=<block id>` shows that block instead (when it is of the block's entry type, else 404): the Image Gallery shots use the library's gallery with its own eight images (`27997` locally), as the first one shows gallery entries by category, the same in every view.
 - **Values**: set on the block **in memory only - nothing is saved**. Nested values go on the nested entries (an unsaved one is made when the block has none), handed to the block as its eager-loaded field value; `matrix-container.twig`'s own `.with([...])` would reload them from the database, so that eager-load is skipped for the previewed block while it renders (`Elements::EVENT_BEFORE_EAGER_LOAD_ELEMENTS`, removed afterwards). Template caching is off for the request.
 - **Rendering**: the normal path, `_includes/matrix-container.twig` → `_blocks/{handle}.twig` (`13`, invariant #1), inside the site's `_layouts/entry` (its CSS, JS and `generalEntry` etc.) with the header, footer, breadcrumbs and chat left out. Action requests render the site's default design (`60`: `DesignLoader` applies a design to page requests only).
 - **Screenshots** go in `packages/<handle>/preview/looks/<key>.png` (they ship with the package and the catalogue points at them; not in git). Phase 0 shots: Chrome at a 1568 px wide viewport, the first screen of the preview, scrollbar cropped, saved at 1200 px wide.
+
+**Image Gallery (2026-12-08):** `grid` (default), `slider`, `thumbs` and `collage`, its four views (`galleryDisplayView`; `galleryPerRow` 3 for grid and slider). The intake's older Advanced Slider, Carousel and Gallery layouts use them (intake `config/site7.php` `legacy_looks`).
 
 ## 6. Phase 0 looks (22)
 
