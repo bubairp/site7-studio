@@ -1,0 +1,42 @@
+{
+    "block": "products",
+    "looks": [
+        {
+            "key": "grid-3",
+            "label": "Grid, 3 per row",
+            "description": "Product cards in a grid, three per row on desktop.",
+            "default": true,
+            "values": {
+                "displayView": "gridView",
+                "productPerRow": "3"
+            }
+        },
+        {
+            "key": "grid-4",
+            "label": "Grid, 4 per row",
+            "description": "Smaller product cards, four per row on desktop.",
+            "values": {
+                "displayView": "gridView",
+                "productPerRow": "4"
+            }
+        },
+        {
+            "key": "grid-2",
+            "label": "Grid, 2 per row",
+            "description": "Large product cards, two per row.",
+            "values": {
+                "displayView": "gridView",
+                "productPerRow": "2"
+            }
+        },
+        {
+            "key": "slider",
+            "label": "Slider",
+            "description": "Product cards in a sliding row, three visible on desktop.",
+            "values": {
+                "displayView": "sliderView",
+                "productPerRow": "3"
+            }
+        }
+    ]
+}

@@ -1,0 +1,22 @@
+{
+    "block": "hero-banner-item",
+    "looks": [
+        {
+            "key": "light",
+            "label": "Light",
+            "description": "Dark text on a light band (home hero layouts 1 and 2).",
+            "default": true,
+            "values": {
+                "themeDark": false
+            }
+        },
+        {
+            "key": "dark",
+            "label": "Dark",
+            "description": "Light text on a dark band (home hero layouts 1 and 2; layout 3 is always dark).",
+            "values": {
+                "themeDark": true
+            }
+        }
+    ]
+}

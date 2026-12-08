@@ -17,7 +17,8 @@ SITE7 Studio Plugin (site7\studio)
 │   ├── Package Build & Export ───────────── 09_PACKAGE_BUILD_AND_EXPORT.md
 │   ├── Package Import (.s7pkg) ──────────── 10_PACKAGE_IMPORT.md
 │   ├── Package Installation ─────────────── 11_PACKAGE_INSTALLATION.md
-│   └── Package Uninstallation (4 variants) ─ 12_PACKAGE_UNINSTALLATION.md
+│   ├── Package Uninstallation (4 variants) ─ 12_PACKAGE_UNINSTALLATION.md
+│   └── Block looks (style presets, looks.json) 62_BLOCK_LOOKS.md
 │
 ├── Import Existing Content
 │   ├── Import Existing Section ──────────── 14_IMPORT_EXISTING_SECTION.md

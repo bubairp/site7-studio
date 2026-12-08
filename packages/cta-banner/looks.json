@@ -1,0 +1,28 @@
+{
+    "block": "cta-banner",
+    "looks": [
+        {
+            "key": "centred-primary",
+            "label": "Centred, primary button",
+            "description": "Centred text on a light, rounded box with primary-colour buttons.",
+            "default": true,
+            "values": {
+                "blockStyle.typography.align": "center",
+                "blockStyle.background.themeDark": false,
+                "button.colorPalette": "primary",
+                "rounded": true
+            }
+        },
+        {
+            "key": "left-light",
+            "label": "Left, light",
+            "description": "Left-aligned text on a light box, primary-colour buttons.",
+            "values": {
+                "blockStyle.typography.align": "left",
+                "blockStyle.background.themeDark": false,
+                "button.colorPalette": "primary",
+                "rounded": true
+            }
+        }
+    ]
+}

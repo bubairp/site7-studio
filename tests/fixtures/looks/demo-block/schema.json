@@ -1,0 +1,121 @@
+{
+    "formatVersion": 2,
+    "entryType": "et-demo",
+    "items": [
+        {
+            "kind": "fields",
+            "uid": "f-mode",
+            "handle": "displayMode",
+            "config": {
+                "handle": "displayMode",
+                "name": "Display Mode",
+                "type": "craft\\fields\\Dropdown",
+                "settings": {
+                    "options": [
+                        { "__assoc__": [["label", "Plain"], ["value", "plain"], ["default", "1"]] },
+                        { "__assoc__": [["label", "Fancy"], ["value", "fancy"], ["default", ""]] }
+                    ]
+                }
+            }
+        },
+        {
+            "kind": "fields",
+            "uid": "f-switch",
+            "handle": "switchOff",
+            "config": {
+                "handle": "switchOff",
+                "name": "Switch Default Off",
+                "type": "craft\\fields\\Lightswitch",
+                "settings": { "default": false }
+            }
+        },
+        {
+            "kind": "fields",
+            "uid": "f-text",
+            "handle": "plainText",
+            "config": {
+                "handle": "plainText",
+                "name": "Plain Text",
+                "type": "craft\\fields\\PlainText",
+                "settings": {}
+            }
+        },
+        {
+            "kind": "fields",
+            "uid": "f-align",
+            "handle": "align",
+            "config": {
+                "handle": "align",
+                "name": "Align",
+                "type": "craft\\fields\\ButtonGroup",
+                "settings": {
+                    "options": [
+                        { "__assoc__": [["label", "Left"], ["value", "left"], ["default", "1"]] },
+                        { "__assoc__": [["label", "Center"], ["value", "center"], ["default", ""]] }
+                    ]
+                }
+            }
+        },
+        {
+            "kind": "entryTypes",
+            "uid": "et-style",
+            "handle": "demoStyle",
+            "config": {
+                "handle": "demoStyle",
+                "name": "Demo Style",
+                "fieldLayouts": {
+                    "layout-style": {
+                        "tabs": [
+                            {
+                                "name": "Content",
+                                "elements": [
+                                    { "type": "craft\\fieldlayoutelements\\CustomField", "fieldUid": "f-align", "handle": null, "label": null }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        {
+            "kind": "fields",
+            "uid": "f-style",
+            "handle": "demoStyle",
+            "config": {
+                "handle": "demoStyle",
+                "name": "Demo Style",
+                "type": "craft\\fields\\Matrix",
+                "settings": {
+                    "maxEntries": 1,
+                    "entryTypes": [
+                        { "__assoc__": [["uid", "et-style"]] }
+                    ]
+                }
+            }
+        },
+        {
+            "kind": "entryTypes",
+            "uid": "et-demo",
+            "handle": "demoBlock",
+            "config": {
+                "handle": "demoBlock",
+                "name": "Demo Block",
+                "fieldLayouts": {
+                    "layout-demo": {
+                        "tabs": [
+                            {
+                                "name": "Content",
+                                "elements": [
+                                    { "type": "craft\\fieldlayoutelements\\CustomField", "fieldUid": "f-text", "handle": "heading", "label": null },
+                                    { "type": "craft\\fieldlayoutelements\\CustomField", "fieldUid": "f-mode", "handle": null, "label": null },
+                                    { "type": "craft\\fieldlayoutelements\\CustomField", "fieldUid": "f-switch", "handle": "themeDark", "label": "Theme dark" },
+                                    { "type": "craft\\fieldlayoutelements\\CustomField", "fieldUid": "f-style", "handle": null, "label": null }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            }
+        }
+    ]
+}

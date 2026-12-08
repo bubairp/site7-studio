@@ -1,0 +1,32 @@
+{
+    "block": "contact",
+    "looks": [
+        {
+            "key": "layout-1",
+            "label": "Details beside the form",
+            "description": "Contact details and the form side by side (Layout 1).",
+            "default": true,
+            "values": {
+                "contactPageLayout": "contactLayout1"
+            }
+        },
+        {
+            "key": "layout-2",
+            "label": "Layout 2",
+            "description": "The alternative contact arrangement (Layout 2).",
+            "values": {
+                "contactPageLayout": "contactLayout2"
+            }
+        },
+        {
+            "key": "layout-1-dark-form",
+            "label": "Details beside a dark form",
+            "description": "Layout 1 with the form on a dark panel.",
+            "values": {
+                "contactPageLayout": "contactLayout1",
+                "formBackground": true,
+                "themeDark": true
+            }
+        }
+    ]
+}

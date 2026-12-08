@@ -57,6 +57,8 @@ ACCESS                 Craft checks accessPlugin-site7-studio only for plugin CP
                        Editor-facing: Save as Template (plugin access + can view the entry),
                        Create from Template (create-entries permission for the section),
                        Content Browser reads (logged in). 43 #22.
+                       Dev Mode + admin, else 404: block look preview
+                       (look-preview, renders in memory, never saves - 62 §5).
 
 PATH SAFETY            PackageManagerService::getPackagePath() refuses handles containing
                        /, \ or .. ; ZipArchive::extractTo() strips ../ from entry names.

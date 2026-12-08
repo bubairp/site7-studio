@@ -31,6 +31,7 @@ SPECIAL CASE: InstallController::actionRunStage($sessionUid) is not meant
 
 | Controller | File | Actions |
 |---|---|---|
+| `BlocksController` | `src/console/controllers/BlocksController.php` | Block looks (`62`): actionCheck() (every `looks.json` against its `schema.json`, non-zero exit on errors), actionCatalog() (`--out`, default `@storage/site7-studio/site7-blocks.json`), actionPreviewUrls() |
 | `ClearController` | `src/console/controllers/ClearController.php` | actionSettings() |
 | `FrontendController` | `src/console/controllers/FrontendController.php` | actionCheck() (installed blocks' classes missing from the built CSS), actionSafelist() (back-fills the Tailwind safelist) - `59` |
 | `InstallController` | `src/console/controllers/InstallController.php` | actionList(), actionValidate(string $handle), actionRun(string $handle) (supports `--dryRun`/`-d`), actionRunStage(string $sessionUid) — subprocess-only entry point, never invoked directly by a user |

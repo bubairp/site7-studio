@@ -39,6 +39,13 @@ On a site without a kit, installing a pack installs the Default Kit first.
 2. **Import it into the Library.** Library → Import Existing Section → pick the block type. Alternatively, `ddev craft site7-studio/import/sections` imports every block of the page builder that isn't in the Library yet (`--dry-run` first). The package is `packages/<handle>/` with `schema.json`, `template.twig` and `manifest.json`.
 3. **Customer texts.** In `packages/<handle>/manifest.json`, set `description` (one sentence on what the block shows) and `category`. Customers see both in the Content Browser.
 4. **Preview.** Put a screenshot of the block at `packages/<handle>/preview/preview.png`.
+4a. **Looks (optional, `62`).** Name the block's useful style combinations in `packages/<handle>/looks.json` (only its dropdown, radio, button group and lightswitch fields, by the block's own handle for each; nested ones as `blockStyle.background.themeDark`; exactly one `"default": true`). Then:
+   ```
+   ddev craft site7-studio/blocks/check          # must say OK for the block
+   ddev craft site7-studio/blocks/preview-urls   # open each URL logged in as admin (Dev Mode), screenshot it
+   ddev craft site7-studio/blocks/catalog        # refresh site7-blocks.json for the intake
+   ```
+   Screenshots go in `packages/<handle>/preview/looks/<key>.png`.
 5. **Price it.** Leave it free, or make it premium so only plans get it (§6):
    ```
    ddev craft site7-studio/library/pricing <handle> premium
@@ -187,7 +194,7 @@ The Default Kit is free, so it isn't in any plan.
 **New premium block**
 1. Build it on Site7 Engine (§3.1).
 2. Import it into the Library.
-3. Add its description, category and preview.
+3. Add its description, category and preview (and looks, §3 step 4a).
 4. Run `library/pricing <handle> premium`.
 5. Publish it.
 6. Add its handle to the plans that get it (Commerce24 admin and PlanSeeder).

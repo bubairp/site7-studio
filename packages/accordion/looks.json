@@ -1,0 +1,43 @@
+{
+    "block": "accordion",
+    "looks": [
+        {
+            "key": "simple",
+            "label": "Simple",
+            "description": "Flat list of questions with a thin line between them, one open at a time.",
+            "default": true,
+            "values": {
+                "accordionDisplayMode": "simpleAccordion",
+                "accordionStyle.accordionDisplayStyle": "flatMinimalAccordion"
+            }
+        },
+        {
+            "key": "bordered",
+            "label": "Bordered",
+            "description": "Each question in its own bordered row.",
+            "values": {
+                "accordionDisplayMode": "simpleAccordion",
+                "accordionStyle.accordionDisplayStyle": "borderedAccordion"
+            }
+        },
+        {
+            "key": "cards",
+            "label": "Cards",
+            "description": "Each question on a separate card.",
+            "values": {
+                "accordionDisplayMode": "simpleAccordion",
+                "accordionStyle.accordionDisplayStyle": "cardStyleAccordion"
+            }
+        },
+        {
+            "key": "with-image",
+            "label": "With image",
+            "description": "Questions on one side, the block's image on the other.",
+            "values": {
+                "accordionDisplayMode": "accordionWithSingleImage",
+                "accordionStyle.accordionDisplayStyle": "borderedAccordion",
+                "columnReverse": false
+            }
+        }
+    ]
+}

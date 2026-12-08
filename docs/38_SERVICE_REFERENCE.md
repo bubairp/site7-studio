@@ -80,6 +80,12 @@ Flat lookup, grouped by domain, for "where is the service that does X." Each ent
 | `PackageArchiveHelper` | `src/services/support/PackageArchiveHelper.php` (there is no `src/helpers/` directory in the current tree — a stale note previously in this row and in `17_PACKAGE_VERSIONING.md`/`20_ROLLBACK.md` has been corrected) | `06_PACKAGE_ARCHITECTURE.md`, `09_PACKAGE_BUILD_AND_EXPORT.md`, `16_INSTALLED_FILE_BASELINE.md` |
 | `PackageBackupService` | `src/services/support/PackageBackupService.php` | `26_BACKUP_AND_RECOVERY.md` |
 
+## Block Look Services
+| Service | File | Doc |
+|---|---|---|
+| `BlockLooks` (reads and checks `looks.json` against `schema.json`, builds the catalogue) | `src/services/blocks/BlockLooks.php` | `62_BLOCK_LOOKS.md` |
+| `LookPreview` (renders one block with a look set in memory) | `src/services/blocks/LookPreview.php` | `62_BLOCK_LOOKS.md` |
+
 ## Starter Kit Build Services
 | Service | File | Doc |
 |---|---|---|

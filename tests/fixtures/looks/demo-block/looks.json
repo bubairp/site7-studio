@@ -1,0 +1,24 @@
+{
+    "block": "demo-block",
+    "looks": [
+        {
+            "key": "plain",
+            "label": "Plain",
+            "description": "The default",
+            "default": true,
+            "values": {
+                "displayMode": "plain",
+                "themeDark": false
+            }
+        },
+        {
+            "key": "fancy-dark",
+            "label": "Fancy dark",
+            "values": {
+                "themeDark": true,
+                "displayMode": "fancy",
+                "demoStyle.align": "center"
+            }
+        }
+    ]
+}

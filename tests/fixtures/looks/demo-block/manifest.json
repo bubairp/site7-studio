@@ -1,0 +1,8 @@
+{
+    "schemaVersion": "1",
+    "handle": "demo-block",
+    "name": "Demo Block",
+    "type": "section",
+    "version": "1.0.0",
+    "description": "Fixture for BlockLooksTest."
+}

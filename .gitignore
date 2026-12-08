@@ -6,7 +6,11 @@
 # blocks, pages, kits - comes from Commerce24 (docs/06, docs/55). On the
 # author site (rp-craft) the files stay in packages/ and are published from
 # there; Commerce24 keeps every published version.
-/packages/
+# Only each block's looks.json (style presets, docs/62) is kept in git.
+/packages/*
+!/packages/*/
+/packages/*/*
+!/packages/*/looks.json
 
 # A standalone install for running the tests (CI, or locally): not part of the plugin.
 /vendor/

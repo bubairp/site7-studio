@@ -1,0 +1,41 @@
+{
+    "block": "services",
+    "looks": [
+        {
+            "key": "grid-3",
+            "label": "Grid, 3 per row",
+            "description": "Service cards in a grid, three per row on desktop.",
+            "default": true,
+            "values": {
+                "displayView": "gridView",
+                "itemsPerRow": "3"
+            }
+        },
+        {
+            "key": "grid-4",
+            "label": "Grid, 4 per row",
+            "description": "Smaller service cards, four per row on desktop.",
+            "values": {
+                "displayView": "gridView",
+                "itemsPerRow": "4"
+            }
+        },
+        {
+            "key": "slider",
+            "label": "Slider",
+            "description": "Service cards in a sliding row, three visible on desktop.",
+            "values": {
+                "displayView": "sliderView",
+                "itemsPerRow": "3"
+            }
+        },
+        {
+            "key": "list",
+            "label": "List",
+            "description": "One service per row, image beside the text.",
+            "values": {
+                "displayView": "listView"
+            }
+        }
+    ]
+}

@@ -1,0 +1,34 @@
+{
+    "block": "image-with-text",
+    "looks": [
+        {
+            "key": "image-left",
+            "label": "Image left",
+            "description": "Image or video on the left, text on the right, at the media's own shape.",
+            "default": true,
+            "values": {
+                "sideSwitch": false,
+                "aspectRatio": "default"
+            }
+        },
+        {
+            "key": "image-right",
+            "label": "Image right",
+            "description": "Text on the left, image or video on the right.",
+            "values": {
+                "sideSwitch": true,
+                "aspectRatio": "default"
+            }
+        },
+        {
+            "key": "image-left-square",
+            "label": "Square image left",
+            "description": "A square, rounded image on the left, text on the right.",
+            "values": {
+                "sideSwitch": false,
+                "aspectRatio": "square",
+                "imageBorderRounded": true
+            }
+        }
+    ]
+}
