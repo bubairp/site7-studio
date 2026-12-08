@@ -3,8 +3,8 @@
     "looks": [
         {
             "key": "layout-1",
-            "label": "Details beside the form",
-            "description": "Contact details and the form side by side (Layout 1).",
+            "label": "Detail cards above the form",
+            "description": "Address, email, phone and opening hours as cards in a row, the form below them, centred (Layout 1).",
             "default": true,
             "values": {
                 "contactPageLayout": "contactLayout1"
@@ -12,15 +12,15 @@
         },
         {
             "key": "layout-2",
-            "label": "Layout 2",
-            "description": "The alternative contact arrangement (Layout 2).",
+            "label": "Form beside the details",
+            "description": "The form on the left, the contact details in one card beside it that stays in view (Layout 2, as on the Contact page).",
             "values": {
                 "contactPageLayout": "contactLayout2"
             }
         },
         {
             "key": "layout-1-dark-form",
-            "label": "Details beside a dark form",
+            "label": "Detail cards above a dark form",
             "description": "Layout 1 with the form on a dark panel.",
             "values": {
                 "contactPageLayout": "contactLayout1",
