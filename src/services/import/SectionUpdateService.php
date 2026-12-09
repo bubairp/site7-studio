@@ -228,6 +228,13 @@ class SectionUpdateService extends Component
             ),
         ], 4));
 
+        // The block's folder in the theme (engine docs/25 step 4): its looks
+        // and screenshots into the package before the version is made, the
+        // fields just written back to the folder.
+        if (($blockFolder = \site7\studio\services\blocks\BlockFolder::dir($entryType->handle)) !== null) {
+            \site7\studio\services\blocks\BlockFolder::sync($blockFolder, $packagePath);
+        }
+
         $sourceHash = (new EntryTypeSourceHasher())->computeHash($entryType);
 
         $manifestPath = $packagePath . '/manifest.json';

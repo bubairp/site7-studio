@@ -5,6 +5,7 @@ namespace site7\studio\console\controllers;
 use Craft;
 use craft\console\Controller;
 use craft\helpers\FileHelper;
+use site7\studio\services\blocks\BlockFolder;
 use site7\studio\services\blocks\BlockLooks;
 use site7\studio\services\blocks\LookPreview;
 use yii\console\ExitCode;
@@ -19,7 +20,10 @@ use yii\helpers\Console;
  *                                                           # every block package, with its looks; --images copies the
  *                                                           # screenshots to <dir>/<handle>/ for the intake
  *   php craft site7-studio/blocks/preview-urls              # the preview URL of every look, for screenshots
+ *   php craft site7-studio/blocks/folders [handle]          # block folders (theme templates/_blocks/<block>/) and their
+ *                                                           # packages in step: looks.json, preview/ -> package; fields.yaml -> folder
  *
+ * blocks/check also fails when a block folder and its package differ.
  * Separate from library/catalog, which is the Commerce24 package catalogue.
  */
 class BlocksController extends Controller
@@ -64,7 +68,57 @@ class BlocksController extends Controller
 
         $this->stdout(sprintf("%d block(s) with looks, %d with errors.\n", count($handles), $failed));
 
-        return $failed ? ExitCode::DATAERR : ExitCode::OK;
+        $drift = 0;
+        foreach ($this->blockFolders() as $handle => [$folder, $packageDir]) {
+            $different = BlockFolder::differences($folder, $packageDir);
+            if ($different) {
+                $drift++;
+                $this->stderr("  {$handle}: block folder and package differ: " . implode(', ', $different) . " (run blocks/folders {$handle})\n", Console::FG_RED);
+            }
+        }
+
+        return $failed || $drift ? ExitCode::DATAERR : ExitCode::OK;
+    }
+
+    /** Brings block folders and their packages in step (all, or one package handle). */
+    public function actionFolders(?string $handle = null): int
+    {
+        $folders = $this->blockFolders();
+        if ($handle !== null) {
+            if (!isset($folders[$handle])) {
+                $this->stderr("No block folder for the package '{$handle}'.\n", Console::FG_RED);
+                return ExitCode::DATAERR;
+            }
+            $folders = [$handle => $folders[$handle]];
+        }
+        foreach ($folders as $package => [$folder, $packageDir]) {
+            $copied = BlockFolder::sync($folder, $packageDir);
+            $this->stdout("  {$package}: " . ($copied ? implode(', ', $copied) : 'in step') . "\n", $copied ? Console::FG_YELLOW : Console::FG_GREEN);
+        }
+        $this->stdout(count($folders) . " block folder(s).\n");
+
+        return ExitCode::OK;
+    }
+
+    /**
+     * Packages whose block has a folder.
+     *
+     * @return array<string, array{0: string, 1: string}> package handle => [folder, package dir]
+     */
+    private function blockFolders(): array
+    {
+        $folders = [];
+        foreach (glob((new BlockLooks())->packagesPath() . '/*/manifest.json') ?: [] as $manifest) {
+            $packageDir = dirname($manifest);
+            $block = BlockFolder::blockHandle($packageDir);
+            $folder = $block !== null ? BlockFolder::dir($block) : null;
+            if ($folder !== null) {
+                $folders[basename($packageDir)] = [$folder, $packageDir];
+            }
+        }
+        ksort($folders, SORT_STRING);
+
+        return $folders;
     }
 
     /** Writes the catalogue the intake reads; exits non-zero when a looks.json has errors (that block is listed without looks). */
