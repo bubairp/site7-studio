@@ -14,9 +14,10 @@ use yii\base\Event;
 /**
  * Switchable designs (docs/60_DESIGN_PACKAGE.md).
  *
- * A design is one folder, designs/<handle>/: templates/ holds only the files
+ * A design is one folder, themes/<handle>/ (designs/<handle>/ on a site that
+ * hasn't moved yet, DesignPaths): templates/ holds only the files
  * it changes; its built CSS/JS is in web/designs/<handle>/. With a design
- * active, Craft looks in designs/<handle>/templates first and falls back to
+ * active, Craft looks in the design's templates/ first and falls back to
  * templates/ (a site template root without a prefix), so the default design
  * is the site's own templates/, unmoved. The Vite plugin then loads the
  * design's build instead of the site's.
@@ -28,7 +29,7 @@ use yii\base\Event;
  *   3. the activeDesign setting (project config; SITE7_DESIGN in .env
  *      overrides it through config/site7-studio.php);
  *   4. the default design.
- * A handle without designs/<handle>/design.json renders the default; a
+ * A handle without a design.json on either path renders the default; a
  * design without a templates/ folder only swaps the CSS/JS.
  *
  * Only page requests: console, CP and action requests keep templates/, since
@@ -37,7 +38,7 @@ use yii\base\Event;
  * Under both, the base theme: the site7/theme Composer package's templates/
  * (themeTemplatesPath()) is the last site template root on every request, so
  * a template the site doesn't have itself comes from the package. Lookup
- * order: designs/<active>/templates, templates/, the theme package.
+ * order: the active design's templates/, templates/, the theme package.
  */
 class DesignLoader
 {
@@ -77,8 +78,8 @@ class DesignLoader
         }
 
         $base = FileHelper::normalizePath(Craft::$app->getPath()->getSiteTemplatesPath());
-        $designPath = FileHelper::normalizePath(Craft::getAlias("@root/designs/{$handle}/templates"));
-        if (!is_file(Craft::getAlias("@root/designs/{$handle}/design.json")) || $base === $designPath) {
+        $designPath = FileHelper::normalizePath(DesignPaths::templatesDir($handle));
+        if (!DesignPaths::exists($handle) || $base === $designPath) {
             self::registerRoots([$theme]);
             return; // not a design on this site, or already applied
         }
@@ -285,7 +286,7 @@ class DesignLoader
     /** A design handle, or null for anything else (including "default"). */
     public static function validHandle(mixed $handle): ?string
     {
-        if (!is_string($handle) || $handle === self::DEFAULT_HANDLE || !preg_match('/^[a-z0-9][a-z0-9-]{0,63}$/', $handle)) {
+        if (!is_string($handle) || $handle === self::DEFAULT_HANDLE || $handle === DesignPaths::BASE_HANDLE || !preg_match('/^[a-z0-9][a-z0-9-]{0,63}$/', $handle)) {
             return null;
         }
 

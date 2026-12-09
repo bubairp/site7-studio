@@ -43,14 +43,15 @@ class DesignBuilder extends Component
             throw new \Exception("'{$designHandle}' isn't a design handle.");
         }
         $root = rtrim(str_replace('\\', '/', Craft::getAlias('@root')), '/');
-        $source = "{$root}/designs/{$designHandle}";
+        $folder = DesignPaths::relativeDir($designHandle, $root);
+        $source = "{$root}/{$folder}";
         $built = "{$root}/web/designs/{$designHandle}";
         $own = json_decode((string)@file_get_contents("{$source}/" . self::META_FILE), true);
         if (!is_array($own)) {
-            throw new \Exception("designs/{$designHandle}/design.json is missing or isn't JSON.");
+            throw new \Exception("{$folder}/design.json is missing or isn't JSON.");
         }
         if (($own['handle'] ?? $designHandle) !== $designHandle) {
-            throw new \Exception("designs/{$designHandle}/design.json says its handle is '{$own['handle']}'.");
+            throw new \Exception("{$folder}/design.json says its handle is '{$own['handle']}'.");
         }
         $manifest = "{$built}/.vite/manifest.json";
         if (!is_file($manifest)) {
@@ -60,7 +61,7 @@ class DesignBuilder extends Component
         // design made before that; a missing folder counts as 0
         $sourceTime = max(self::newestFile("{$source}/frontend/src"), self::newestFile("{$source}/src"), ...array_values(array_map([self::class, 'newestFile'], self::frontendSourceDirs($root))));
         if (filemtime($manifest) < $sourceTime) {
-            throw new \Exception("web/designs/{$designHandle} is older than its sources (designs/{$designHandle}/frontend/src, frontend/src or the theme package's frontend/src). Build it again first.");
+            throw new \Exception("web/designs/{$designHandle} is older than its sources ({$folder}/frontend/src, frontend/src or the theme package's frontend/src). Build it again first.");
         }
         $siteManifest = ThemeBuilder::builtFrontendPath($root);
         if ($siteManifest !== null) {

@@ -38,8 +38,8 @@ class DesignController extends Controller
             $this->stderr("'{$handle}' isn't a design handle.\n", Console::FG_RED);
             return ExitCode::USAGE;
         }
-        if (!is_file(\Craft::getAlias("@root/designs/{$handle}/design.json"))) {
-            $this->stderr("designs/{$handle} isn't installed on this site; the link would show the default design.\n", Console::FG_YELLOW);
+        if (!\site7\studio\services\design\DesignPaths::exists($handle)) {
+            $this->stderr("Design {$handle} isn't installed on this site; the link would show the default design.\n", Console::FG_YELLOW);
         }
         $this->stdout(DesignLoader::previewUrl($handle, max(1, $this->hours) * 3600, $url) . "\n");
 

@@ -40,17 +40,18 @@ class DesignUpdater
         foreach ($baselines->allForPackage($packageId) as $row) {
             $rows[$row['targetPath']] = $row['checksum'];
         }
+        $designDir = DesignPaths::relativeDir($handle, $root);
         $incomingDir = "{$dir}/files/designs/{$handle}";
         $previousDir = "{$baselineDir}/files/designs/{$handle}";
         $paths = [];
         foreach (DesignInstaller::relativeFiles($incomingDir) as $relative) {
-            $paths["designs/{$handle}/{$relative}"] = $relative;
+            $paths["{$designDir}/{$relative}"] = $relative;
         }
         foreach (array_keys($rows) as $targetPath) {
-            $paths[$targetPath] ??= substr($targetPath, strlen("designs/{$handle}/"));
+            $paths[$targetPath] ??= DesignPaths::relativeInside($targetPath, $handle) ?? substr($targetPath, strlen("{$designDir}/"));
         }
         foreach (DesignInstaller::relativeFiles($previousDir) as $relative) {
-            $paths["designs/{$handle}/{$relative}"] ??= $relative;
+            $paths["{$designDir}/{$relative}"] ??= $relative;
         }
 
         $backup = $this->backup($handle, $root);
@@ -103,11 +104,11 @@ class DesignUpdater
         return $report;
     }
 
-    /** Copies designs/<handle> and web/designs/<handle> aside. */
+    /** Copies the design's folder and web/designs/<handle> aside. */
     private function backup(string $handle, string $root): string
     {
         $dir = Craft::getAlias('@storage') . '/site7-studio/update-backups/' . date('Ymd-His') . "-design-{$handle}-" . substr(md5(uniqid('', true)), 0, 6);
-        foreach (["designs/{$handle}", "web/designs/{$handle}"] as $relative) {
+        foreach ([DesignPaths::relativeDir($handle, $root), "web/designs/{$handle}"] as $relative) {
             if (is_dir("{$root}/{$relative}")) {
                 FileHelper::copyDirectory("{$root}/{$relative}", "{$dir}/{$relative}");
             }
@@ -118,7 +119,7 @@ class DesignUpdater
 
     private function restore(string $backup, string $handle, string $root): void
     {
-        foreach (["designs/{$handle}", "web/designs/{$handle}"] as $relative) {
+        foreach ([DesignPaths::relativeDir($handle, $root), "web/designs/{$handle}"] as $relative) {
             if (is_dir("{$root}/{$relative}")) {
                 FileHelper::removeDirectory("{$root}/{$relative}");
             }

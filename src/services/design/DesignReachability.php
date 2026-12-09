@@ -118,7 +118,7 @@ class DesignReachability
 
     /**
      * unreachable() for design $handle on this site: includers resolved the way
-     * the design loader renders them, designs/<handle>/templates first, then
+     * the design loader renders them, the design's templates/ first, then
      * the site's templates/ and the theme package's.
      *
      * @param array<string, string[]> $includedBy
@@ -127,7 +127,7 @@ class DesignReachability
     public static function forSite(string $handle, array $includedBy, string $root): array
     {
         $root = rtrim(str_replace('\\', '/', $root), '/');
-        $dirs = ["{$root}/designs/{$handle}/templates", ...DesignLoader::baseTemplateDirs($root)];
+        $dirs = [DesignPaths::templatesDir($handle, $root), ...DesignLoader::baseTemplateDirs($root)];
 
         return self::unreachable($includedBy, function(string $includer) use ($dirs): ?string {
             $file = DesignLoader::firstFile($dirs, $includer);
@@ -184,7 +184,7 @@ class DesignReachability
      */
     public static function missingForSite(string $handle, string $root): array
     {
-        $designTemplates = rtrim(str_replace('\\', '/', $root), '/') . "/designs/{$handle}/templates";
+        $designTemplates = DesignPaths::templatesDir($handle, $root);
         if (!is_dir($designTemplates)) {
             return [];
         }

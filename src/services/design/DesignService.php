@@ -69,7 +69,7 @@ class DesignService
             }
             $entry = $catalog[$record->handle] ?? [];
             $installed = $record->status === 'installed';
-            if (self::isWithdrawnLeftover($installed, is_file(Craft::getAlias("@root/designs/{$handle}/design.json")), $fullCatalog !== [], $entry !== [])) {
+            if (self::isWithdrawnLeftover($installed, DesignPaths::exists($handle), $fullCatalog !== [], $entry !== [])) {
                 continue;
             }
             // Not installed: Install brings the catalog's latest version, so judge that
@@ -92,7 +92,7 @@ class DesignService
                 'theme' => $builtOn,
                 'themeMatches' => !isset($builtOn['handle'], $theme) || ($builtOn['handle'] === $theme['handle'] && ($builtOn['version'] ?? null) === $theme['version']),
                 'changedBases' => $installed ? self::changedBases($meta['overrides'] ?? []) : [],
-                'onDisk' => $onDisk = is_file(Craft::getAlias("@root/designs/{$handle}/design.json")),
+                'onDisk' => $onDisk = DesignPaths::exists($handle),
                 'unreachable' => $onDisk ? DesignReachability::messages(
                     (string)($meta['name'] ?? $record->name),
                     DesignReachability::forSite($handle, (array)($meta['includedBy'] ?? []), (string)Craft::getAlias('@root'))

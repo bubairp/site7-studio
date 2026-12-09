@@ -12,7 +12,7 @@ use site7\studio\Site7Studio;
 
 /**
  * Installs and removes a design package (docs/60): its files/designs/<handle>
- * go to designs/<handle> with a baseline per file (InstalledFileBaselineService,
+ * go to the design's folder (DesignPaths) with a baseline per file (InstalledFileBaselineService,
  * so an update can tell the customer's edits apart), its files/web/designs/<handle>
  * build replaces web/designs/<handle> whole. Never writes anywhere else.
  */
@@ -32,9 +32,10 @@ class DesignInstaller
         $report = LibraryUpdater::emptyReport();
         $baselines = Site7Studio::getInstance()->installedFileBaseline;
 
+        $designDir = DesignPaths::relativeDir($handle, $root);
         foreach (self::relativeFiles("{$packageDir}/files/designs/{$handle}") as $relative) {
             $source = "{$packageDir}/files/designs/{$handle}/{$relative}";
-            $targetPath = "designs/{$handle}/{$relative}";
+            $targetPath = "{$designDir}/{$relative}";
             $target = "{$root}/{$targetPath}";
             $incoming = PackageArchiveHelper::computeFileChecksum($source);
             if (is_file($target) && PackageArchiveHelper::computeFileChecksum($target) !== $incoming) {
@@ -87,7 +88,7 @@ class DesignInstaller
             $baselines->remove((int)$record->id, $row['targetPath']);
         }
         if (!$report['kept']) {
-            self::removeEmptyDirectories("{$root}/designs/{$handle}");
+            self::removeEmptyDirectories(DesignPaths::dir($handle, $root));
         }
         if (is_dir("{$root}/web/designs/{$handle}")) {
             FileHelper::removeDirectory("{$root}/web/designs/{$handle}");
