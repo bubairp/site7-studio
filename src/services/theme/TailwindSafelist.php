@@ -315,7 +315,7 @@ class TailwindSafelist
         }
         $missing = [];
         foreach (self::installedBlockTemplates() as $name => $template) {
-            $classes = array_values(array_filter(self::utilityClasses((string)file_get_contents($template)), fn($class) => !isset($built[$class])));
+            $classes = array_values(array_filter(self::utilityClasses(\site7\studio\services\blocks\BlockParts::flatten($template)), fn($class) => !isset($built[$class])));
             if ($classes) {
                 $missing[$name] = $classes;
             }

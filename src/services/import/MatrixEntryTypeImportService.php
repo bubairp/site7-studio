@@ -316,7 +316,8 @@ class MatrixEntryTypeImportService extends Component
         // The site's own _blocks file, else the theme package's (a core block)
         $realTemplatePath = DesignLoader::blockTemplate($sourceHandle);
         if ($realTemplatePath !== null) {
-            copy($realTemplatePath, $packagePath . '/template.twig');
+            // its parts (_blocks/<handle>/parts/) written in: a package keeps one template.twig
+            file_put_contents($packagePath . '/template.twig', \site7\studio\services\blocks\BlockParts::flatten($realTemplatePath));
             return true;
         }
         return false;

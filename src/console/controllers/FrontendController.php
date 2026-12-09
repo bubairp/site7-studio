@@ -49,7 +49,7 @@ class FrontendController extends Controller
     {
         $classes = TailwindSafelist::libraryClasses();
         foreach (TailwindSafelist::installedBlockTemplates() as $template) {
-            array_push($classes, ...TailwindSafelist::extractClasses((string)file_get_contents($template)));
+            array_push($classes, ...TailwindSafelist::extractClasses(\site7\studio\services\blocks\BlockParts::flatten($template)));
         }
         $result = TailwindSafelist::merge(rtrim(str_replace('\\', '/', (string)Craft::getAlias('@root')), '/'), $classes);
         if ($result === null) {

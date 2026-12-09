@@ -105,7 +105,8 @@ class SectionUpdateService extends Component
     {
         // The site's own _blocks file, else the theme package's (a core block)
         $liveTemplatePath = DesignLoader::blockTemplate($sourceHandle);
-        $liveChecksum = $liveTemplatePath !== null ? PackageArchiveHelper::computeFileChecksum($liveTemplatePath) : null;
+        // with its parts written in, as copyTemplateTwigFromLiveSource() stores it
+        $liveChecksum = $liveTemplatePath !== null ? \site7\studio\services\blocks\BlockParts::checksum($liveTemplatePath) : null;
         $packageChecksum = PackageArchiveHelper::computeFileChecksum($packagePath . '/template.twig');
 
         return [
