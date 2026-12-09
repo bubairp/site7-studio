@@ -30,6 +30,15 @@ final class DesignPaths
     /** themes/site7 is the base theme, never a design */
     public const BASE_HANDLE = 'site7';
 
+    /** design.json key naming the theme a design builds on (only site7 today) */
+    public const PARENT_KEY = 'parent';
+
+    /** What to run when the base theme is missing */
+    public const BASE_MISSING_FIX = 'run `git submodule update --init --recursive themes` on Site7 Engine, or `composer install` on a site.';
+
+    /** Composer package of the base theme */
+    public const BASE_PACKAGE = 'site7/theme';
+
     /** The project root, forward slashes, no trailing slash. */
     public static function root(?string $root = null): string
     {
@@ -69,6 +78,50 @@ final class DesignPaths
     public static function templatesDir(string $handle, ?string $root = null): string
     {
         return self::dir($handle, $root) . '/templates';
+    }
+
+    /**
+     * Why design $handle can't be activated because of the theme it builds
+     * on, or null. A design names it in design.json ("parent": "site7");
+     * designs from before that name none and build on site7 too.
+     *
+     * @param string|null $baseTemplates the base theme's templates folder
+     *   (DesignLoader::themeTemplatesPath()), null when it isn't installed
+     */
+    public static function parentProblem(string $handle, ?string $baseTemplates, ?string $root = null): ?string
+    {
+        $meta = json_decode((string)@file_get_contents(self::dir($handle, $root) . '/' . DesignBuilder::META_FILE), true);
+        $parent = is_array($meta) ? ($meta[self::PARENT_KEY] ?? self::BASE_HANDLE) : self::BASE_HANDLE;
+        if ($parent !== self::BASE_HANDLE) {
+            $parent = is_string($parent) ? $parent : json_encode($parent);
+            return "The design '{$handle}' builds on '{$parent}'; only the base theme " . self::BASE_HANDLE . ' can be a parent.';
+        }
+        if ($baseTemplates === null) {
+            return "The design '{$handle}' builds on the base theme " . self::BASE_HANDLE . ", which isn't installed on this site: " . self::BASE_MISSING_FIX;
+        }
+
+        return null;
+    }
+
+    /** Whether the site's composer.json requires the base theme (a site without it has every template in templates/). */
+    public static function siteRequiresBase(?string $root = null): bool
+    {
+        $composer = json_decode((string)@file_get_contents(self::root($root) . '/composer.json'), true);
+
+        return is_array($composer) && isset($composer['require'][self::BASE_PACKAGE]);
+    }
+
+    /**
+     * The Control Panel alert when the site requires the base theme but it
+     * isn't there (its pages fail with "Template not found"), or null.
+     */
+    public static function baseMissingAlert(bool $required, ?string $baseTemplates): ?string
+    {
+        if (!$required || $baseTemplates !== null) {
+            return null;
+        }
+
+        return 'Site7: the base theme (' . self::BASE_HANDLE . ', ' . self::BASE_PACKAGE . ") isn't installed, so pages that use its templates fail. To fix it, " . self::BASE_MISSING_FIX;
     }
 
     /**

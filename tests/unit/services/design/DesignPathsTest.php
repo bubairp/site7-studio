@@ -80,4 +80,42 @@ class DesignPathsTest extends Unit
     {
         $this->assertSame('C:/site', DesignPaths::root('C:\\site\\'));
     }
+
+    private function meta(string $handle, array $meta): void
+    {
+        mkdir("{$this->root}/themes/{$handle}", 0777, true);
+        file_put_contents("{$this->root}/themes/{$handle}/design.json", json_encode(['handle' => $handle] + $meta));
+    }
+
+    public function testADesignOnSite7ActivatesWhenTheBaseIsThere(): void
+    {
+        $this->meta('harbor', ['parent' => 'site7']);
+        $this->meta('meadow', []);
+
+        $this->assertNull(DesignPaths::parentProblem('harbor', '/base/templates', $this->root));
+        $this->assertNull(DesignPaths::parentProblem('meadow', '/base/templates', $this->root), 'no parent named: site7, as before the move');
+    }
+
+    public function testAnotherParentOrAMissingBaseIsRefused(): void
+    {
+        $this->meta('harbor', ['parent' => 'site7']);
+        $this->meta('coastal', ['parent' => 'harbor']);
+
+        $this->assertStringContainsString("builds on 'harbor'", (string)DesignPaths::parentProblem('coastal', '/base/templates', $this->root));
+        $missing = (string)DesignPaths::parentProblem('harbor', null, $this->root);
+        $this->assertStringContainsString("isn't installed", $missing);
+        $this->assertStringContainsString('git submodule update --init --recursive themes', $missing);
+    }
+
+    public function testTheBaseMissingAlertIsOnlyForSitesThatRequireIt(): void
+    {
+        file_put_contents("{$this->root}/composer.json", json_encode(['require' => ['craftcms/cms' => '5.12.5', 'site7/theme' => 'dev-main']]));
+        $this->assertTrue(DesignPaths::siteRequiresBase($this->root));
+        $this->assertNotNull(DesignPaths::baseMissingAlert(true, null));
+        $this->assertNull(DesignPaths::baseMissingAlert(true, '/base/templates'), 'installed: no alert');
+
+        file_put_contents("{$this->root}/composer.json", json_encode(['require' => ['craftcms/cms' => '5.12.5']]));
+        $this->assertFalse(DesignPaths::siteRequiresBase($this->root));
+        $this->assertNull(DesignPaths::baseMissingAlert(false, null), 'a site with every template in templates/');
+    }
 }

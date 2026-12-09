@@ -159,6 +159,10 @@ class DesignService
             if (!$design || !$design['onDisk']) {
                 throw new \Exception("The design '{$handle}' isn't installed on this site.");
             }
+            // It builds on the base theme: refused when it names another parent or the base is missing
+            if (($problem = DesignPaths::parentProblem($handle, DesignLoader::themeTemplatesPath())) !== null) {
+                throw new \Exception($problem);
+            }
             // A template it uses isn't on this site (a newer Theme's): its pages would fail.
             if ($design['missing']) {
                 throw new \Exception($design['missing'][0]);

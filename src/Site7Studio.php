@@ -126,6 +126,20 @@ class Site7Studio extends Plugin
             $this->attachEventHandlers();
             // The theme package's templates on every request; page requests render the active design (docs/60)
             \site7\studio\services\design\DesignLoader::register();
+            // A site that requires the base theme without it: a Control Panel alert with the fix
+            \yii\base\Event::on(
+                \craft\helpers\Cp::class,
+                \craft\helpers\Cp::EVENT_REGISTER_ALERTS,
+                function(\craft\events\RegisterCpAlertsEvent $event) {
+                    $alert = \site7\studio\services\design\DesignPaths::baseMissingAlert(
+                        \site7\studio\services\design\DesignPaths::siteRequiresBase(),
+                        \site7\studio\services\design\DesignLoader::themeTemplatesPath(),
+                    );
+                    if ($alert !== null) {
+                        $event->alerts[] = \craft\helpers\Html::encode($alert);
+                    }
+                }
+            );
             // A deploy that changes the active design clears template caches
             \site7\studio\services\design\DesignService::registerProjectConfigListener();
             // craft.site7Reviews: platform reviews for the Reviews block (docs/61)
