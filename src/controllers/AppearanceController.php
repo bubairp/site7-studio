@@ -7,6 +7,7 @@ use craft\web\Controller;
 use site7\studio\models\Settings;
 use site7\studio\services\design\DesignLoader;
 use site7\studio\services\design\DesignService;
+use site7\studio\services\design\ThemeDefaults;
 use site7\studio\services\library\LibraryDistribution;
 use site7\studio\Site7Studio;
 use yii\web\Response;
@@ -67,7 +68,8 @@ class AppearanceController extends Controller
                 $name = $design['name'];
             }
         }
-        $this->setSuccessFlash("{$name} is now active. Template caches were cleared. Commit config/project and deploy to make it live on your other environments.");
+        $defaults = ThemeDefaults::summary($service->themeDefaults, $name);
+        $this->setSuccessFlash("{$name} is now active. Template caches were cleared." . ($defaults !== '' ? " {$defaults}" : '') . ' Commit config/project and deploy to make it live on your other environments.');
 
         return $this->redirect('site7-studio/appearance');
     }

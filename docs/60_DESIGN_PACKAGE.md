@@ -116,9 +116,35 @@ Verified 2026-10-22 on Site7 Engine in headless Chromium (logged in with `users/
 - **Never in git.** `DesignInstaller` writes `web/designs/.gitignore` (`*`, `!.gitignore`) the first time it installs a design, so a customer repository never tracks built output whatever its root `.gitignore` says; Site7 Engine also ignores `/web/designs`. `designs/<handle>` (the design's source and the customer's edits) is tracked and deployed.
 - **`scripts/release.sh`** (Site7 Engine): `check` validates each `designs/*/design.json`; `build` runs `npm run build` (designs included) and `design/build` per design; `publish` publishes design packages like the others; `test` (existing customer) installs each design on site7-qa from Commerce24, opens every page through a preview link, activates it, activates the default again and removes it (`qa_designs`). Console `site7-studio/design/activate <handle|default>` exists for this.
 
+## 4e. Default colours and fonts in Theme Settings (2026-12-10)
+
+A design names its own colours and fonts in `design.json`, the same values its CSS sets on `:root`:
+
+```json
+"defaults": {
+  "colours": {"primary": "#2142e7"},
+  "fonts": {"body": "\"Inter Variable\", \"Inter\", system-ui, sans-serif", "heading": "…", "button": "…"}
+}
+```
+
+Roles: colours `primary`, `secondary`, `info`, `success`, `warning`, `danger`, `light`, `dark`, `bodyBg`, `bodyText`, `link`, `linkHover`; fonts `body`, `heading`, `button` (the Theme Settings fields `colorPrimary` … `fontButton`, `ThemeDefaults::COLOURS`/`FONTS`). `DesignBuilder` keeps the key in the package's `design.json`.
+
+Theme Settings (the Single `themeSettings`) relate each role to a Color Library or Font Library entry, and the Theme's `_dynamic-css.twig` puts them over the design's CSS. So `ThemeDefaults::apply($old, $new)` moves a role to the new design's default only when nobody chose it (`ThemeDefaults::plan()`):
+- empty, or still the previous design's default: set to the new default, or emptied when the new design has none (switching to the default design empties them all, so the default's CSS shows);
+- already the new default: nothing;
+- anything else was chosen on the site: kept, and said so.
+
+A colour is the library entry with that hex, a font the one with that `fontFamily`; one is added when the library has none ("Harbor primary"; "Inter", or "Josefin Sans (Meadow)" when the title is taken). The library sections come from the Theme Settings fields' sources. Fonts are stored without quotes (`Inter Variable, Inter, system-ui, sans-serif`) because `_dynamic-css.twig` HTML-escapes the value; a family keeps its quotes only when it needs them. Theme Settings is saved once, with a revision note, so a revision brings the old values back. A site without Theme Settings (or without these fields) is left alone.
+
+It runs in `DesignService::activate()` before the switch is saved (the Activate flash message and `design/activate` say what changed and what was kept: `ThemeDefaults::summary()`), and in the project-config listener after a deploy applies a changed `activeDesign`, since content isn't deployed (after the request, logged; a no-op where activate() already ran; not when `SITE7_DESIGN` sets the design).
+
+For the look not to change, `_dynamic-css.twig` sets only what the CSS reads as variables: since 2026-12-10 it no longer sets `--swiper-theme-color` (theme.css makes it `var(--primary)`, a design may point it elsewhere) and its heading rule covers h1–h4 and `.block-heading-title`, not h5/h6 (the body font in `base/typography.css`).
+
+Verified 2026-12-10 on Site7 Engine: harbor, meadow, altitude, default in turn, then harbor and default through `project-config/apply`; the dynamic CSS matched each design's `:root` values and was empty again on the default. Tests: `tests/unit/services/design/ThemeDefaultsTest`.
+
 ## 5. Important classes
 
-`services/design/DesignLoader` (`register()`, `resolve()`, `validHandle()`, `previewUrl()`, `previewHandle()`), `services/design/DesignService` (`designs()`, `activate()`, `clearCaches()`, `changedBases()`), `controllers/AppearanceController`, `services/design/DesignInstaller` (`install()`, `remove()`, `replaceBuild()`), `services/design/DesignUpdater` (`apply()`), `LibraryUpdater::changeVersion()`, `services/design/DesignBuilder` (`build()`, `forbiddenFiles()`, `isAllowedFile()`, `overrides()`, `entries()`, `frontendHash()`), `models/packages/DesignPackage`, `models/Settings::$activeDesign`, `console/controllers/DesignController` (`preview-url`, `build`, `versions`), `LibraryDistribution::versions()`, `services/support/ThemeVersion` (`satisfies()`, `installed()`, `DESIGN_FRONTEND_LAYOUT`). Tests: `tests/unit/services/design/DesignLoaderTest`, `DesignBuilderTest`, `tests/unit/services/support/ThemeVersionTest`.
+`services/design/DesignLoader` (`register()`, `resolve()`, `validHandle()`, `previewUrl()`, `previewHandle()`), `services/design/DesignService` (`designs()`, `activate()`, `clearCaches()`, `changedBases()`), `services/design/ThemeDefaults` (`forDesign()`, `read()`, `plan()`, `apply()`, `summary()`), `controllers/AppearanceController`, `services/design/DesignInstaller` (`install()`, `remove()`, `replaceBuild()`), `services/design/DesignUpdater` (`apply()`), `LibraryUpdater::changeVersion()`, `services/design/DesignBuilder` (`build()`, `forbiddenFiles()`, `isAllowedFile()`, `overrides()`, `entries()`, `frontendHash()`), `models/packages/DesignPackage`, `models/Settings::$activeDesign`, `console/controllers/DesignController` (`preview-url`, `build`, `versions`), `LibraryDistribution::versions()`, `services/support/ThemeVersion` (`satisfies()`, `installed()`, `DESIGN_FRONTEND_LAYOUT`). Tests: `tests/unit/services/design/DesignLoaderTest`, `DesignBuilderTest`, `tests/unit/services/support/ThemeVersionTest`.
 
 ## 6. Known limitations
 

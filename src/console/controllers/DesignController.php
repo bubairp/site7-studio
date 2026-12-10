@@ -7,6 +7,7 @@ use site7\studio\services\design\DesignBuilder;
 use site7\studio\services\design\DesignLoader;
 use site7\studio\services\design\DesignReachability;
 use site7\studio\services\design\DesignService;
+use site7\studio\services\design\ThemeDefaults;
 use site7\studio\services\design\DesignInstaller;
 use site7\studio\services\library\LibraryDistribution;
 use site7\studio\services\library\LibraryUpdater;
@@ -177,12 +178,23 @@ class DesignController extends Controller
     public function actionActivate(string $handle): int
     {
         try {
-            (new DesignService())->activate(DesignLoader::validHandle($handle));
+            $service = new DesignService();
+            $service->activate(DesignLoader::validHandle($handle));
         } catch (\Throwable $e) {
             $this->stderr($e->getMessage() . "\n", Console::FG_RED);
             return ExitCode::UNSPECIFIED_ERROR;
         }
-        $this->stdout(($handle === DesignLoader::DEFAULT_HANDLE ? 'The default design' : $handle) . " is active; template caches cleared.\n", Console::FG_GREEN);
+        $name = $handle === DesignLoader::DEFAULT_HANDLE ? 'The default design' : $handle;
+        $this->stdout("{$name} is active; template caches cleared.\n", Console::FG_GREEN);
+        foreach ($service->designs(false) as $design) {
+            if ($design['handle'] === $handle) {
+                $name = $design['name'];
+            }
+        }
+        $defaults = ThemeDefaults::summary($service->themeDefaults, $name);
+        if ($defaults !== '') {
+            $this->stdout("{$defaults}\n");
+        }
 
         return ExitCode::OK;
     }

@@ -19,6 +19,9 @@ class DesignService
     /** Fired after the active design changed and caches were cleared; a host can clear its own caches. */
     public const EVENT_AFTER_ACTIVATE_DESIGN = 'afterActivateDesign';
 
+    /** What the last activate() did to Theme Settings (ThemeDefaults::apply()), null when nothing or no Theme Settings */
+    public ?array $themeDefaults = null;
+
     /**
      * Every design: the default first, then installed ones, then ones the
      * Library offers.
@@ -174,6 +177,9 @@ class DesignService
             }
         }
         $plugin = Site7Studio::getInstance();
+        // The design's colours and fonts into Theme Settings, before the switch is saved: the
+        // project-config listener below then finds nothing left to do here (docs/60 §4e).
+        $this->themeDefaults = (new ThemeDefaults())->apply(DesignInstaller::activeHandle(), $handle);
         Craft::$app->getPlugins()->savePluginSettings($plugin, Settings::mergeWithStored(['activeDesign' => $handle]));
         $plugin->getSettings()->activeDesign = $handle;
         $this->clearCaches();
@@ -193,13 +199,33 @@ class DesignService
     /**
      * Clears caches when a deploy (craft up) applies a changed activeDesign
      * from project config, not only when it's switched in this CP.
+     * Theme Settings are content, which a deploy doesn't carry: the new
+     * design's colours and fonts go in here too, after the config is applied
+     * (a no-op on the site where activate() already did it). Not when
+     * SITE7_DESIGN sets the design on this environment.
      */
     public static function registerProjectConfigListener(): void
     {
         Craft::$app->getProjectConfig()->onUpdate('plugins.site7-studio.settings', function(ConfigEvent $event) {
-            if (($event->oldValue['activeDesign'] ?? null) !== ($event->newValue['activeDesign'] ?? null)) {
-                (new self())->clearCaches();
+            $old = $event->oldValue['activeDesign'] ?? null;
+            $new = $event->newValue['activeDesign'] ?? null;
+            if ($old === $new) {
+                return;
             }
+            (new self())->clearCaches();
+            if (in_array('activeDesign', Settings::overriddenKeys(), true)) {
+                return;
+            }
+            Craft::$app->onAfterRequest(function() use ($old, $new) {
+                try {
+                    $plan = (new ThemeDefaults())->apply(DesignLoader::validHandle($old), DesignLoader::validHandle($new));
+                    if ($plan && ($plan['set'] || $plan['clear'])) {
+                        Craft::info(ThemeDefaults::summary($plan, DesignLoader::validHandle($new) ?? 'the default design'), __METHOD__);
+                    }
+                } catch (\Throwable $e) {
+                    Craft::warning('Theme Settings were not updated for the new design: ' . $e->getMessage(), __METHOD__);
+                }
+            });
         });
     }
 
