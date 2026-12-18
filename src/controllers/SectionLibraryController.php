@@ -79,6 +79,79 @@ class SectionLibraryController extends Controller
         return $this->redirectToPostedUrl();
     }
 
+    /** The picker in the builder field ("Add from library"): every section, as JSON. */
+    public function actionList(): Response
+    {
+        $this->requireAcceptsJson();
+        $type = Craft::$app->getRequest()->getQueryParam('type') === 'card' ? 'card' : 'section';
+        $installed = LibraryFolder::installedAll($type);
+        $off = ElementSwitch::off();
+        $out = [];
+        foreach (LibraryFolder::packages($type) as $package) {
+            $m = $package['manifest'];
+            $out[] = [
+                'handle' => $package['handle'],
+                'title' => (string) ($m['title'] ?? $package['handle']),
+                'category' => (string) ($m['category'] ?? ''),
+                'image' => empty($m['images']) ? null : \craft\helpers\UrlHelper::cpUrl("site7-studio/sections/$type/{$package['handle']}/image"),
+                'installed' => isset($installed[$package['handle']]),
+                'off' => (bool) array_intersect($m['elements'] ?? [], $off),
+            ];
+        }
+
+        return $this->asJson([
+            'packages' => $out,
+            'canInstall' => Craft::$app->getUser()->checkPermission('managePackages'),
+        ]);
+    }
+
+    /**
+     * Before a section goes on a page: installs it when it isn't yet, and returns its Containers (the Saved
+     * Section's rows), which the builder field then duplicates into the page the way Craft's Paste does, so the
+     * page gets its own copy.
+     */
+    public function actionPrepare(): Response
+    {
+        $this->requirePostRequest();
+        $this->requireAcceptsJson();
+        $request = Craft::$app->getRequest();
+        $type = 'section';
+        $handle = (string) $request->getRequiredBodyParam('handle');
+        $package = LibraryFolder::find($type, $handle) ?? throw new NotFoundHttpException('No such section in the library.');
+
+        $todo = [];
+        $entry = LibraryFolder::installed($type, $handle);
+        if (!$entry) {
+            if (!Craft::$app->getUser()->checkPermission('managePackages')) {
+                return $this->asFailure(Craft::t('site7-studio', 'This section is not installed yet. Ask an admin to install it in Site7 Studio → Library.'));
+            }
+            try {
+                $result = (new PackageInstaller())->install($package['dir']);
+            } catch (\Throwable $e) {
+                return $this->asFailure($e->getMessage());
+            }
+            $entry = $result['entry'];
+            $todo = $result['todo'];
+        }
+        // What Craft's own Paste sends to elements/bulk-duplicate: the Containers where they live now
+        $field = Craft::$app->getFields()->getFieldByHandle('builderSavedRow');
+        $elements = [];
+        foreach ($entry->getFieldValue('builderSavedRow')->status(null)->all() as $row) {
+            $elements[] = [
+                'type' => \craft\elements\Entry::class,
+                'id' => $row->id,
+                'fieldId' => $field?->id,
+                'ownerId' => $entry->id,
+                'siteId' => $row->siteId,
+            ];
+        }
+        if (!$elements) {
+            return $this->asFailure(Craft::t('site7-studio', 'This section has nothing in it.'));
+        }
+
+        return $this->asJson(['elements' => $elements, 'title' => (string) $entry->title, 'todo' => $todo]);
+    }
+
     /** The package's first picture, as its thumbnail. */
     public function actionImage(string $type, string $handle): Response
     {

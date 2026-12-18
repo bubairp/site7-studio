@@ -90,6 +90,13 @@
                 return;
             }
 
+            // A builder field (it takes Containers) keeps Craft's own add buttons and gets "Add from library"
+            // (library-picker.js) instead of the old block browser (Site7 Engine docs/28)
+            const matrixInput = $matrixContainer.data('matrix');
+            if (matrixInput && matrixInput.entryTypesByHandle && matrixInput.entryTypesByHandle.builderContainer) {
+                return;
+            }
+
             // Wait until the button container is created in the DOM. Must be
             // a DIRECT CHILD of $matrixContainer - `.find()` (searches ALL
             // descendants at any depth, not just direct children) is wrong

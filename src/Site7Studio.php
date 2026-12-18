@@ -270,6 +270,8 @@ class Site7Studio extends Plugin
                         \craft\web\View::POS_HEAD
                     );
                     Craft::$app->getView()->registerAssetBundle(\site7\studio\assetbundles\PatternMatrixBundle::class);
+                    // "Add from library" next to the builder field's own add buttons (docs/28 §7)
+                    Craft::$app->getView()->registerAssetBundle(\site7\studio\assetbundles\LibraryPickerBundle::class);
                 }
             );
 
