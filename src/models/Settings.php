@@ -180,6 +180,16 @@ class Settings extends Model
      */
     public ?string $activeDesign = null;
 
+    /**
+     * Builder elements (entry type handles) switched off in Site7 Studio →
+     * Elements: left out of the builder's Add lists in the CP and Page Studio,
+     * and not used by Agent 7. Content that has them keeps showing and stays
+     * editable. Project config, like every other structure setting.
+     *
+     * @var string[]
+     */
+    public array $elementsOff = [];
+
     // --- Reviews (docs/61) ---
 
     /**
@@ -223,6 +233,7 @@ class Settings extends Model
         $rules[] = [['commerceCacheDuration'], 'default', 'value' => 300];
         $rules[] = [['commerceTimeout'], 'default', 'value' => 10];
         $rules[] = [['commerceOfflineFeatures'], 'safe'];
+        $rules[] = [['elementsOff'], 'each', 'rule' => ['string']];
         $rules[] = [['packageCategories'], 'safe'];
         return $rules;
     }

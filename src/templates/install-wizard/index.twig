@@ -1,6 +1,10 @@
 {% extends "_layouts/cp" %}
 {% set title = "Install a Starter Kit"|t('site7-studio') %}
-{% set selectedSubnavItem = "install" %}
+{% set selectedSubnavItem = "library" %}
+
+{% block sidebar %}
+    {% include "site7-studio/_components/sidebar" with { selectedItem: 'install' } only %}
+{% endblock %}
 
 {% do view.registerAssetBundle("site7\\studio\\assetbundles\\InstallWizardBundle") %}
 

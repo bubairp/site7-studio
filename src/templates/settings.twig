@@ -2,6 +2,10 @@
 {% set title = "Settings" %}
 {% set selectedSubnavItem = "settings" %}
 
+{% block sidebar %}
+    {% include "site7-studio/_components/settings-sidebar" with { selectedItem: 'settings' } only %}
+{% endblock %}
+
 {% set tabs = {
     general: { label: 'General'|t('site7-studio'), url: '#general' },
     commerce: { label: 'Commerce'|t('site7-studio'), url: '#commerce' },

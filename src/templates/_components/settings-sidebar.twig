@@ -1,0 +1,28 @@
+{#
+ # Settings Sidebar Component: Settings, Account & License, and in Dev Mode the
+ # authoring tools of the site the Library is built on.
+ #
+ # Params:
+ #   selectedItem (string, optional) - key of the current page
+ #}
+{% set sidebarItems = {
+    settings: { heading: 'Settings', nested: {
+        settings: { label: 'Settings', url: 'site7-studio/settings' },
+        commerce: { label: 'Account & License', url: 'site7-studio/commerce' },
+    } },
+} %}
+{% if craft.app.config.general.devMode %}
+    {% set sidebarItems = sidebarItems|merge({
+        author: { heading: 'Author tools', nested: {
+            publishing: { label: 'Publishing', url: 'site7-studio/publishing' },
+            marketplace: { label: 'Marketplace', url: 'site7-studio/marketplace' },
+            'site-kits': { label: 'Site Kits', url: 'site7-studio/site-kits' },
+        } },
+    }) %}
+{% endif %}
+
+{% include "_includes/nav" with {
+    label: 'Settings Navigation',
+    items: sidebarItems,
+    selectedItem: selectedItem ?? 'settings',
+} only %}

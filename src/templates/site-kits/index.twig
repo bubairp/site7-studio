@@ -1,7 +1,11 @@
 {% extends "_layouts/cp" %}
 {% import "_includes/forms" as forms %}
 {% set title = "Site Kits" %}
-{% set selectedSubnavItem = 'site-kits' %}
+{% set selectedSubnavItem = "settings" %}
+
+{% block sidebar %}
+    {% include "site7-studio/_components/settings-sidebar" with { selectedItem: 'site-kits' } only %}
+{% endblock %}
 
 {% set content %}
 <p class="light">A Full Site Kit turns a fresh Craft install into a copy of a whole site: structure, plugins, templates, frontend and content. Build one here on the source site, then install it from this screen on a fresh site.</p>

@@ -60,26 +60,16 @@ class CpSubscriber implements EventSubscriberInterface
      */
     public function onRegisterSite7Navigation(RegisterNavigationEvent $event): void
     {
-        // What every site needs: browse the Library, set up a site from a
-        // Starter Kit, update, and the Commerce24 account and licence.
+        // Four items (Site7 Engine docs/28 §7). Library holds the packages, plus
+        // "Install a Starter Kit" and "Updates" in its own sidebar; Settings holds
+        // Account & License, and in Dev Mode the authoring tools (Publishing,
+        // Marketplace, Site Kits). Every page keeps its address.
         $subnav = [
-            'dashboard' => ['label' => 'Dashboard', 'url' => 'site7-studio'],
             'library' => ['label' => 'Library', 'url' => 'site7-studio/library'],
-            'appearance' => ['label' => 'Appearance', 'url' => 'site7-studio/appearance'],
-            'install' => ['label' => 'Install', 'url' => 'site7-studio/install'],
-            'update' => ['label' => 'Updates', 'url' => 'site7-studio/update'],
-            'commerce' => ['label' => 'Account & License', 'url' => 'site7-studio/commerce'],
+            'elements' => ['label' => 'Elements', 'url' => 'site7-studio/elements'],
+            'appearance' => ['label' => 'Design', 'url' => 'site7-studio/appearance'],
+            'settings' => ['label' => 'Settings', 'url' => 'site7-studio/settings'],
         ];
-        // Authoring tools for the site the Library is built on (Site7 Engine):
-        // publishing, .s7pkg files and repositories, and Full Site Kits
-        // (an internal tool, docs/48). Their URLs still work for anyone with
-        // the permissions; they're just not in the menu outside Dev Mode.
-        if (\Craft::$app->getConfig()->getGeneral()->devMode) {
-            $subnav['publishing'] = ['label' => 'Publishing', 'url' => 'site7-studio/publishing'];
-            $subnav['marketplace'] = ['label' => 'Marketplace', 'url' => 'site7-studio/marketplace'];
-            $subnav['site-kits'] = ['label' => 'Site Kits', 'url' => 'site7-studio/site-kits'];
-        }
-        $subnav['settings'] = ['label' => 'Settings', 'url' => 'site7-studio/settings'];
         $event->registry->registerNavItem([
             'url' => 'site7-studio',
             'label' => 'Site7 Studio',
@@ -111,6 +101,7 @@ class CpSubscriber implements EventSubscriberInterface
             'managePackages' => 'Manage Packages',
             'manageUpdates' => 'Manage Updates',
             'manageDesigns' => 'Manage Designs (Appearance)',
+            'manageElements' => 'Manage Elements (switch builder elements on and off)',
             'manageTeam' => 'Manage Team',
         ] as $handle => $label) {
             $event->registry->registerPermission('Site7 Studio', $handle, ['label' => $label]);

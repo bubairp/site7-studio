@@ -124,6 +124,10 @@ class Site7Studio extends Plugin
             // Not earlier: Craft's log targets are rebuilt after plugins init.
             $this->get('log');
             $this->attachEventHandlers();
+            // Builder elements switched off in Elements: out of the Add lists (CP and Page Studio)
+            \site7\studio\services\elements\ElementSwitch::attach();
+            // The CP sidebar's order: Menus under Entries and Assets
+            \site7\studio\services\cp\SidebarOrder::attach();
             // The theme package's templates on every request; page requests render the active design (docs/60)
             \site7\studio\services\design\DesignLoader::register();
             // A site that requires the base theme without it: a Control Panel alert with the fix
@@ -348,7 +352,8 @@ class Site7Studio extends Plugin
             UrlManager::class,
             UrlManager::EVENT_REGISTER_CP_URL_RULES,
             function (RegisterUrlRulesEvent $event) {
-                $event->rules['site7-studio'] = 'site7-studio/default/index';
+                // Site7 Studio opens on the Library (the old Dashboard only repeated its numbers)
+                $event->rules['site7-studio'] = 'site7-studio/library/index';
                 // Without this explicit rule, Craft's CP falls back to
                 // rendering templates/settings.twig directly (since a matching
                 // template file exists), bypassing SettingsController
@@ -359,6 +364,7 @@ class Site7Studio extends Plugin
                 // (Settings > General), which a Starter Kit fills in.
                 $event->rules['site7-studio/setup'] = 'site7-studio/settings/index';
                 $event->rules['site7-studio/library'] = 'site7-studio/library/index';
+                $event->rules['site7-studio/elements'] = 'site7-studio/elements/index';
                 $event->rules['site7-studio/library/shared-resources'] = 'site7-studio/shared-resource/index';
                 $event->rules['site7-studio/library/shared-resource/<handle:[\w\-]+>'] = 'site7-studio/shared-resource/preview';
                 $event->rules['site7-studio/library/package/<handle:[\w\-]+>'] = 'site7-studio/library/package';

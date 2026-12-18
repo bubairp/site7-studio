@@ -1,5 +1,9 @@
 {% extends "_layouts/cp" %}
-{% set selectedSubnavItem = "publishing" %}
+{% set selectedSubnavItem = "settings" %}
+
+{% block sidebar %}
+    {% include "site7-studio/_components/settings-sidebar" with { selectedItem: 'publishing' } only %}
+{% endblock %}
 {% set typeLabel = package.type == 'starter-kit' ? 'Starter Kits' : package.type|title ~ 's' %}
 {% set crumbs = [
     {label: 'Library'|t('site7-studio'), url: 'site7-studio/library'},

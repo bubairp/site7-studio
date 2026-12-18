@@ -1,5 +1,9 @@
 {% extends "_layouts/cp" %}
-{% set selectedSubnavItem = "commerce" %}
+{% set selectedSubnavItem = "settings" %}
+
+{% block sidebar %}
+    {% include "site7-studio/_components/settings-sidebar" with { selectedItem: 'commerce' } only %}
+{% endblock %}
 {% set title = "Account & License"|t('site7-studio') %}
 
 {# Updates live on the Updates screen; Team returns with a real backend (_team.twig). #}

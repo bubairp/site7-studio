@@ -20,6 +20,10 @@
 {% endif %}
 {% set sidebarItems = {
     library: { heading: 'Library', nested: libraryItems },
+    site: { heading: 'This site', nested: {
+        install: { label: 'Install a Starter Kit', url: 'site7-studio/install' },
+        update: { label: 'Updates', url: 'site7-studio/update' },
+    } },
 } %}
 
 {% include "_includes/nav" with {

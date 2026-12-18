@@ -1,5 +1,9 @@
 {% extends "_layouts/cp" %}
-{% set selectedSubnavItem = "marketplace" %}
+{% set selectedSubnavItem = "settings" %}
+
+{% block sidebar %}
+    {% include "site7-studio/_components/settings-sidebar" with { selectedItem: 'marketplace' } only %}
+{% endblock %}
 {% set title = "Marketplace"|t('site7-studio') %}
 
 {% set tabs = {

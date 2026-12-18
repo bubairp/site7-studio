@@ -1,6 +1,10 @@
 {% extends "_layouts/cp" %}
 {% set title = "Updates" %}
-{% set selectedSubnavItem = "update" %}
+{% set selectedSubnavItem = "library" %}
+
+{% block sidebar %}
+    {% include "site7-studio/_components/sidebar" with { selectedItem: 'update' } only %}
+{% endblock %}
 
 {% do view.registerAssetBundle("site7\\studio\\assetbundles\\InstallWizardBundle") %}
 {% do view.registerAssetBundle("site7\\studio\\assetbundles\\UpdateWizardBundle") %}

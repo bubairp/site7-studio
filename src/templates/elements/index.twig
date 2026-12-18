@@ -1,0 +1,99 @@
+{% extends "_layouts/cp" %}
+{% import "_includes/forms" as forms %}
+{% set title = "Elements"|t('site7-studio') %}
+{% set selectedSubnavItem = "elements" %}
+{% set fullPageForm = canChange %}
+
+{% if not canChange %}
+    {% set contentNotice = readOnlyNotice() %}
+{% endif %}
+
+{% macro name(row) %}
+    <div class="flex flex-nowrap">
+        {% if row.icon %}
+            <span class="cp-icon small {{ row.color }}" aria-hidden="true">{{ iconSvg(row.icon) }}</span>
+        {% endif %}
+        <span>{{ row.name }}</span>
+        <span class="light code">{{ row.handle }}</span>
+    </div>
+{% endmacro %}
+
+{% macro used(row) %}
+    {% if row.used %}
+        {{ '{count, plural, =1{once} other{# times}}'|t('site7-studio', { count: row.used }) }}
+        {% if not row.on %}<span class="light">· {{ 'stays where it is, can’t be added'|t('site7-studio') }}</span>{% endif %}
+    {% else %}
+        <span class="light">{{ 'not used'|t('site7-studio') }}</span>
+    {% endif %}
+{% endmacro %}
+
+{% import _self as el %}
+
+{% block actionButton %}
+    {% if canChange %}
+        <button type="submit" class="btn submit">{{ 'Save'|t('app') }}</button>
+    {% endif %}
+{% endblock %}
+
+{% block content %}
+    {% if canChange %}
+        {{ actionInput('site7-studio/elements/save') }}
+        {{ redirectInput('site7-studio/elements') }}
+    {% endif %}
+
+    <p class="light">
+        {{ "Every element the page builder has. Switch an optional one off and it is no longer offered when adding (here in the control panel, in Page Studio and to Agent 7). Pages that already have it keep it, and it stays editable there."|t('site7-studio') }}
+    </p>
+
+    <h2>{{ 'System'|t('site7-studio') }}</h2>
+    <p class="light">{{ 'Every page, list page, form and single-entry template relies on these, so they are always on.'|t('site7-studio') }}</p>
+    <table class="data fullwidth">
+        <thead>
+            <tr>
+                <th scope="col">{{ 'Element'|t('site7-studio') }}</th>
+                <th scope="col">{{ 'In use'|t('site7-studio') }}</th>
+                <th scope="col" class="thin"></th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in system %}
+                <tr>
+                    <th scope="row">{{ el.name(row) }}</th>
+                    <td>{{ el.used(row) }}</td>
+                    <td class="thin nowrap light">{{ 'Always on'|t('site7-studio') }}</td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <hr>
+
+    <h2>{{ 'Optional'|t('site7-studio') }}</h2>
+    {% if offCount %}
+        <p>{{ '{count, plural, =1{One element is off.} other{# elements are off.}}'|t('site7-studio', { count: offCount }) }}</p>
+    {% endif %}
+    <table class="data fullwidth">
+        <thead>
+            <tr>
+                <th scope="col">{{ 'Element'|t('site7-studio') }}</th>
+                <th scope="col">{{ 'In use'|t('site7-studio') }}</th>
+                <th scope="col" class="thin">{{ 'On'|t('site7-studio') }}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in optional %}
+                <tr>
+                    <th scope="row">{{ el.name(row) }}</th>
+                    <td>{{ el.used(row) }}</td>
+                    <td class="thin">
+                        {{ forms.lightswitch({
+                            name: 'elements[' ~ row.handle ~ ']',
+                            on: row.on,
+                            disabled: not canChange,
+                        }) }}
+                    </td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+{% endblock %}

@@ -1,5 +1,9 @@
 {% extends "_layouts/cp" %}
-{% set selectedSubnavItem = "publishing" %}
+{% set selectedSubnavItem = "settings" %}
+
+{% block sidebar %}
+    {% include "site7-studio/_components/settings-sidebar" with { selectedItem: 'publishing' } only %}
+{% endblock %}
 {% set title = "Publishing"|t('site7-studio') %}
 
 {% import "_includes/forms" as forms %}
