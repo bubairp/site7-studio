@@ -149,7 +149,8 @@ class SectionLibraryController extends Controller
             return $this->asFailure(Craft::t('site7-studio', 'This section has nothing in it.'));
         }
 
-        return $this->asJson(['elements' => $elements, 'title' => (string) $entry->title, 'todo' => $todo]);
+        // savedId: the Saved Section itself, for Page Studio, which copies a Saved Section's row its own way
+        return $this->asJson(['elements' => $elements, 'savedId' => (int) $entry->id, 'title' => (string) $entry->title, 'todo' => $todo]);
     }
 
     /** The package's first picture, as its thumbnail. */
