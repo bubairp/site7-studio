@@ -26,6 +26,8 @@ final class PackageInstaller
 
     private string $dir = '';
     private int $n = 0;
+    /** Links that point nowhere yet ("#") */
+    private int $links = 0;
     /** @var string[] */
     private array $todo = [];
     /** @var array<string, int> package picture file => asset id */
@@ -64,7 +66,7 @@ final class PackageInstaller
         }
         $manifest = $check['manifest'];
         $this->dir = rtrim($dir, '/');
-        $this->n = 0;
+        $this->n = $this->links = 0;
         $this->todo = [];
         $this->assets = [];
         $content = Json::decode((string) file_get_contents($this->dir . '/content.json'));
@@ -79,12 +81,24 @@ final class PackageInstaller
         $entry->typeId = $type->id;
         $entry->siteId = Craft::$app->getSites()->getPrimarySite()->id;
         $entry->title = (string) ($content['title'] ?? $manifest['title'] ?? $manifest['handle']);
+        // The slug is the package handle: that is how the Library knows it is installed
+        $handle = (string) ($manifest['handle'] ?? '');
+        if (LibraryFolder::validHandle($handle)) {
+            if (LibraryFolder::installed($manifest['type'] ?? 'section', $handle)) {
+                throw new \RuntimeException("“{$entry->title}” is installed already.");
+            }
+            $entry->slug = $handle;
+        }
         $values = $this->values($type, $content['fields'] ?? []);
         $values['builderSavedRow'] = $this->list($content['rows'] ?? []);
         $entry->setFieldValues($values);
 
         if (!Craft::$app->getElements()->saveElement($entry)) {
             throw new \RuntimeException('Couldn’t save the entry: ' . implode(' ', $entry->getFirstErrors()));
+        }
+
+        if ($this->links) {
+            $this->todo[] = $this->links === 1 ? '1 link points nowhere yet: set where it goes.' : "{$this->links} links point nowhere yet: set where they go.";
         }
 
         return ['entry' => $entry, 'todo' => array_values(array_unique($this->todo))];
@@ -179,7 +193,7 @@ final class PackageInstaller
             return $form?->id;
         }
         if ($field instanceof \craft\fields\Link && is_array($value) && ($value['value'] ?? '') === '#') {
-            $this->todo[] = sprintf('A link (%s) points nowhere yet: set where it goes.', $value['label'] ?? $field->name);
+            $this->links++;
         }
 
         return $value;

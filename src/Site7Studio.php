@@ -353,7 +353,10 @@ class Site7Studio extends Plugin
             UrlManager::EVENT_REGISTER_CP_URL_RULES,
             function (RegisterUrlRulesEvent $event) {
                 // Site7 Studio opens on the Library (the old Dashboard only repeated its numbers)
-                $event->rules['site7-studio'] = 'site7-studio/library/index';
+                $event->rules['site7-studio'] = 'site7-studio/section-library/index';
+                // The section library (docs/28): sections and cards built with elements
+                $event->rules['site7-studio/sections'] = 'site7-studio/section-library/index';
+                $event->rules['site7-studio/sections/<type:section|card>/<handle:[a-z0-9\-]+>/image'] = 'site7-studio/section-library/image';
                 // Without this explicit rule, Craft's CP falls back to
                 // rendering templates/settings.twig directly (since a matching
                 // template file exists), bypassing SettingsController

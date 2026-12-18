@@ -65,7 +65,7 @@ class CpSubscriber implements EventSubscriberInterface
         // Account & License, and in Dev Mode the authoring tools (Publishing,
         // Marketplace, Site Kits). Every page keeps its address.
         $subnav = [
-            'library' => ['label' => 'Library', 'url' => 'site7-studio/library'],
+            'library' => ['label' => 'Library', 'url' => 'site7-studio/sections'],
             'elements' => ['label' => 'Elements', 'url' => 'site7-studio/elements'],
             'appearance' => ['label' => 'Design', 'url' => 'site7-studio/appearance'],
             'settings' => ['label' => 'Settings', 'url' => 'site7-studio/settings'],

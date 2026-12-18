@@ -8,7 +8,9 @@
  #   selectedItem (string, optional) – key of the currently selected nav item
  #}
 {% set libraryItems = {
-    sections: { label: 'Sections', url: 'site7-studio/library?type=section' },
+    sections: { label: 'Sections', url: 'site7-studio/sections' },
+    cards: { label: 'Cards', url: 'site7-studio/sections?type=card' },
+    blocks: { label: 'Old blocks', url: 'site7-studio/library?type=section' },
     templates: { label: 'Templates', url: 'site7-studio/library?type=template' },
     kits: { label: 'Starter Kits', url: 'site7-studio/library?type=starter-kit' },
 } %}

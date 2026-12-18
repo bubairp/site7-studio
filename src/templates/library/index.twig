@@ -56,7 +56,7 @@
 
 {% block sidebar %}
     {% include "site7-studio/_components/sidebar" with {
-        selectedItem: (currentType == 'template' ? 'templates' : (currentType == 'starter-kit' ? 'kits' : 'sections'))
+        selectedItem: (currentType == 'template' ? 'templates' : (currentType == 'starter-kit' ? 'kits' : 'blocks'))
     } only %}
 {% endblock %}
 

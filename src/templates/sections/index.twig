@@ -1,0 +1,104 @@
+{#
+ # Library → Sections / Cards (Site7 Engine docs/28 §7): the section library's packages.
+ #}
+{% extends "_layouts/cp" %}
+{% set title = type == 'card' ? 'Cards'|t('site7-studio') : 'Sections'|t('site7-studio') %}
+{% set selectedSubnavItem = "library" %}
+
+{% block sidebar %}
+    {% include "site7-studio/_components/sidebar" with {
+        selectedItem: type == 'card' ? 'cards' : 'sections'
+    } only %}
+{% endblock %}
+
+{% block toolbar %}
+    <form method="get" class="flex flex-nowrap" role="search">
+        <input type="hidden" name="type" value="{{ type }}">
+        <div class="search-container flex-grow texticon has-filter-btn">
+            <span class="texticon-icon search icon" aria-hidden="true"></span>
+            <input type="search" name="q" class="clearable text fullwidth" value="{{ q }}"
+                   placeholder="{{ 'Search'|t('site7-studio') }}" aria-label="{{ 'Search'|t('site7-studio') }}">
+        </div>
+    </form>
+{% endblock %}
+
+{% macro elementList(handles) %}
+    {%- set names = [] -%}
+    {%- for handle in handles -%}
+        {%- set et = craft.app.entries.getEntryTypeByHandle(handle) -%}
+        {%- set names = names|merge([et ? et.name : handle]) -%}
+    {%- endfor -%}
+    {{ names|join(', ') }}
+{% endmacro %}
+{% import _self as lib %}
+
+{% block content %}
+    {% if packages|length %}
+        <ul class="card-grid">
+            {% for package in packages %}
+                <li>
+                    <div class="element card thumb-end">
+                        <div class="card-titlebar">
+                            {% if package.entry %}
+                                <span class="status-label teal">
+                                    <span class="status teal"></span>
+                                    <span class="status-label-text">{{ 'Installed'|t('site7-studio') }}</span>
+                                </span>
+                            {% else %}
+                                <span class="status-label gray">
+                                    <span class="status gray"></span>
+                                    <span class="status-label-text">{{ 'Not installed'|t('site7-studio') }}</span>
+                                </span>
+                            {% endif %}
+                        </div>
+                        <div class="card-main">
+                            <div class="card-content">
+                                <div class="card-heading">
+                                    {% if package.entry %}
+                                        <a class="label-link" href="{{ package.entry.cpEditUrl }}">{{ package.title }}</a>
+                                    {% else %}
+                                        {{ package.title }}
+                                    {% endif %}
+                                </div>
+                                <p class="light card-subtitle">{{ lib.elementList(package.elements) }}</p>
+                                {% if package.description %}<p>{{ package.description }}</p>{% endif %}
+                                {% if package.off|length and not package.entry %}
+                                    <p class="warning has-icon">
+                                        <span class="icon" aria-hidden="true"></span>
+                                        <span>{{ 'Uses elements switched off: {list}.'|t('site7-studio', {list: lib.elementList(package.off)|trim}) }}
+                                            <a href="{{ url('site7-studio/elements') }}">{{ 'Elements'|t('site7-studio') }}</a></span>
+                                    </p>
+                                {% endif %}
+                                <div class="site7-card-action flex flex-nowrap flex-gap-xs">
+                                    {% if package.entry %}
+                                        <a class="btn small" href="{{ package.entry.cpEditUrl }}">{{ 'Edit'|t('site7-studio') }}</a>
+                                    {% elseif canInstall and not package.off|length %}
+                                        <form method="post" accept-charset="UTF-8" class="site7-inline-action-form">
+                                            {{ csrfInput() }}
+                                            {{ actionInput('site7-studio/section-library/install') }}
+                                            {{ redirectInput(craft.app.request.url) }}
+                                            {{ hiddenInput('type', type) }}
+                                            {{ hiddenInput('handle', package.handle) }}
+                                            <button type="submit" class="btn small submit">{{ 'Install'|t('site7-studio') }}</button>
+                                        </form>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <div class="thumb{{ package.hasImage ? '' : ' site7-thumb-fallback' }}">
+                                {% if package.hasImage %}
+                                    <img src="{{ url('site7-studio/sections/' ~ type ~ '/' ~ package.handle ~ '/image') }}" alt="" loading="lazy">
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        {% include "site7-studio/_components/empty-state" with {
+            message: q ? 'Nothing matches your search.' : (type == 'card' ? 'No cards in the library yet.' : 'No sections in the library yet.'),
+            subtext: q or not craft.app.config.general.devMode ? null : 'The library folder is ' ~ path ~ '.',
+            icon: '🔍'
+        } only %}
+    {% endif %}
+{% endblock %}
