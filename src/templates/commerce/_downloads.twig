@@ -60,7 +60,7 @@
             </tbody>
         </table>
     {% else %}
-        {% include "site7-studio/_components/empty-state" with {message: 'No exports yet.', actionLabel: 'Go to Export', actionUrl: url('site7-studio/marketplace', {tab: 'export'}), icon: '📤'} only %}
+        {% include "site7-studio/_components/empty-state" with {message: 'No exports yet.', icon: '📤'} only %}
     {% endif %}
 </section>
 
@@ -77,6 +77,6 @@
             </tbody>
         </table>
     {% else %}
-        {% include "site7-studio/_components/empty-state" with {message: 'No packages in the Local Repository yet.', actionLabel: 'Go to Marketplace', actionUrl: url('site7-studio/marketplace', {tab: 'repository'}), icon: '📥'} only %}
+        {% include "site7-studio/_components/empty-state" with {message: 'No packages in the Local Repository yet.', icon: '📥'} only %}
     {% endif %}
 </section>

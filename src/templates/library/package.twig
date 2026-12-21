@@ -2,10 +2,8 @@
 {% set selectedSubnavItem = "library" %}
 {% set statusColors = {available: 'gray', installed: 'blue', enabled: 'teal', disabled: 'red'} %}
 {% set statusColor = statusColors[package.status] ?? 'gray' %}
-{% set typeLabel = package.type == 'starter-kit' ? 'Starter Kits' : package.type|title ~ 's' %}
 {% set crumbs = [
-    {label: 'Library'|t('site7-studio'), url: 'site7-studio/library'},
-    {label: typeLabel, url: 'site7-studio/library?type=' ~ package.type},
+    {label: 'Library'|t('site7-studio'), url: 'site7-studio/sections'},
     {label: package.name, current: true},
 ] %}
 
@@ -25,10 +23,6 @@
 
 {% block actionButton %}
     <div class="flex">
-        {% if canManageThis %}
-            <a href="{{ url('site7-studio/packages/' ~ package.handle ~ '/edit') }}" class="btn">{{ "Edit"|t('site7-studio') }}</a>
-        {% endif %}
-
         {% if currentUser.can('publishPackages') %}
             <a href="{{ url('site7-studio/packages/' ~ package.handle ~ '/publish') }}" class="btn">{{ "Publish"|t('site7-studio') }}</a>
         {% endif %}

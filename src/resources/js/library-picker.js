@@ -20,11 +20,6 @@
       if (!matrix || !matrix.entryTypesByHandle || !matrix.entryTypesByHandle.builderContainer) {
         return;
       }
-      // The old block browser's "Add Section" (pattern-matrix.js), if it got here first: Craft's own buttons back
-      if ($field.hasClass('site7-matrix-override')) {
-        $field.children('.site7-btn-group').remove();
-        $field.removeClass('site7-matrix-override').closest('.field').removeClass('site7-matrix-override');
-      }
       var $buttons = $field.children('.buttons').first();
       if (!$buttons.length || $buttons.children('.' + BTN).length) {
         return;

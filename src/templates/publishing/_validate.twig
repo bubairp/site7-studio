@@ -37,8 +37,6 @@
 <div class="site7-quick-actions">
     {% if readiness.valid %}
         <a href="{{ url('site7-studio/packages/' ~ package.handle ~ '/publish', {step: 'metadata'}) }}" class="btn submit">{{ "Continue to Metadata"|t('site7-studio') }}</a>
-    {% else %}
-        <a href="{{ url('site7-studio/packages/' ~ package.handle ~ '/edit') }}" class="btn submit">{{ "Fix in Package Editor"|t('site7-studio') }}</a>
     {% endif %}
     <a href="{{ url('site7-studio/library/package/' ~ package.handle) }}" class="btn">{{ "Cancel"|t('site7-studio') }}</a>
 </div>

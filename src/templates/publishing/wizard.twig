@@ -4,10 +4,8 @@
 {% block sidebar %}
     {% include "site7-studio/_components/settings-sidebar" with { selectedItem: 'publishing' } only %}
 {% endblock %}
-{% set typeLabel = package.type == 'starter-kit' ? 'Starter Kits' : package.type|title ~ 's' %}
 {% set crumbs = [
-    {label: 'Library'|t('site7-studio'), url: 'site7-studio/library'},
-    {label: typeLabel, url: 'site7-studio/library?type=' ~ package.type},
+    {label: 'Publishing'|t('site7-studio'), url: 'site7-studio/publishing'},
     {label: package.name, url: 'site7-studio/library/package/' ~ package.handle},
     {label: 'Publish'|t('site7-studio'), current: true},
 ] %}

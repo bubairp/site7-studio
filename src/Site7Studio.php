@@ -5,8 +5,6 @@ namespace site7\studio;
 use Craft;
 use craft\base\Model;
 use craft\base\Plugin;
-use craft\elements\Entry;
-use craft\events\DefineAltActionsEvent;
 use craft\events\RegisterUrlRulesEvent;
 use craft\web\UrlManager;
 use site7\studio\base\PluginTrait;
@@ -246,31 +244,12 @@ class Site7Studio extends Plugin
 
     private function attachEventHandlers(): void
     {
-        // Event listeners will be registered in future sprints
-        
-        // Inject the page builder's Add Section button and Content Browser JS into the CP
         if (Craft::$app->getRequest()->getIsCpRequest() && !Craft::$app->getRequest()->getIsConsoleRequest()) {
+            // "Add from library" next to the builder field's own add buttons (docs/28 §7)
             \yii\base\Event::on(
                 \craft\web\View::class,
                 \craft\web\View::EVENT_BEFORE_RENDER_PAGE_TEMPLATE,
                 function (\craft\events\TemplateEvent $event) {
-                    $settings = \site7\studio\Site7Studio::getInstance()->getSettings();
-                    $matrixHandle = '';
-                    if ($settings->matrixFieldId) {
-                        $matrixField = Craft::$app->getFields()->getFieldById($settings->matrixFieldId);
-                        if ($matrixField) {
-                            $matrixHandle = $matrixField->handle;
-                        }
-                    }
-
-                    Craft::$app->getView()->registerJs(
-                        'window.site7Studio = ' . json_encode([
-                            'matrixFieldHandle' => $matrixHandle
-                        ]) . ';',
-                        \craft\web\View::POS_HEAD
-                    );
-                    Craft::$app->getView()->registerAssetBundle(\site7\studio\assetbundles\PatternMatrixBundle::class);
-                    // "Add from library" next to the builder field's own add buttons (docs/28 §7)
                     Craft::$app->getView()->registerAssetBundle(\site7\studio\assetbundles\LibraryPickerBundle::class);
                 }
             );
@@ -294,61 +273,6 @@ class Site7Studio extends Plugin
             );
         }
 
-        // Add "Save as Template" to the entry edit screen's existing Save dropdown.
-        // Uses no custom 'action' key, so it reuses the default save action exactly
-        // like Craft's own "Save and continue editing" item - the entry is persisted
-        // normally, then the redirect (with a marker query param) brings the editor
-        // back to this same page, where template-wizard.js opens the wizard modal.
-        \yii\base\Event::on(
-            Entry::class,
-            Entry::EVENT_DEFINE_ALT_ACTIONS,
-            function (DefineAltActionsEvent $event) {
-                /** @var Entry $entry */
-                $entry = $event->sender;
-                if (!$entry->id) {
-                    return;
-                }
-
-                $settings = Site7Studio::getInstance()->getSettings();
-                if (!$settings->matrixFieldId) {
-                    return;
-                }
-                $matrixField = Craft::$app->getFields()->getFieldById($settings->matrixFieldId);
-                if (!$matrixField || !$entry->getFieldLayout()?->getFieldByHandle($matrixField->handle)) {
-                    return;
-                }
-
-                // Blocks inserted via this plugin's own Section/Template insert
-                // flow can remain provisional drafts on the owner until a subsequent
-                // native full-page save merges them, so the default (canonical-only)
-                // field-value query can under-report; check inclusively of drafts here.
-                $fv = $entry->getFieldValue($matrixField->handle);
-                if (!$fv || $fv->status(null)->drafts(null)->savedDraftsOnly(false)->count() === 0) {
-                    return;
-                }
-
-                $editUrl = $entry->getCpEditUrl();
-                if (!$editUrl) {
-                    return;
-                }
-                $separator = str_contains($editUrl, '?') ? '&' : '?';
-
-                // The CP edit screen normally hands us a provisional draft here, whose
-                // own element id differs from the real (canonical) entry's id. The
-                // "Save" that runs before this redirect merges that draft into the
-                // canonical entry, so a draft id baked into the redirect URL can point
-                // to an element that's gone by the time the page reloads - the
-                // intermittent "Entry not found" error. Always use the canonical id.
-                $canonicalId = $entry->getCanonicalId() ?? $entry->id;
-
-                $event->altActions[] = [
-                    'label' => Craft::t('site7-studio', 'Save as Template'),
-                    'redirect' => $editUrl . $separator . 'site7SaveAsTemplate=1&site7EntryId=' . $canonicalId,
-                    'eventData' => ['autosave' => false],
-                ];
-            }
-        );
-
         // Register CP routes to point to our controllers instead of rendering templates directly
         \yii\base\Event::on(
             UrlManager::class,
@@ -368,30 +292,23 @@ class Site7Studio extends Plugin
                 // The Setup screen is gone: the page builder is a setting
                 // (Settings > General), which a Starter Kit fills in.
                 $event->rules['site7-studio/setup'] = 'site7-studio/settings/index';
-                $event->rules['site7-studio/library'] = 'site7-studio/library/index';
+                // The old package browser (Old blocks, Templates, Starter Kits) is gone: its address opens the Library
+                $event->rules['site7-studio/library'] = 'site7-studio/section-library/index';
                 $event->rules['site7-studio/elements'] = 'site7-studio/elements/index';
-                $event->rules['site7-studio/library/shared-resources'] = 'site7-studio/shared-resource/index';
-                $event->rules['site7-studio/library/shared-resource/<handle:[\w\-]+>'] = 'site7-studio/shared-resource/preview';
+                // A package's page (the theme, a design, the hero banner's looks); Install and Updates link here
                 $event->rules['site7-studio/library/package/<handle:[\w\-]+>'] = 'site7-studio/library/package';
                 $event->rules['site7-studio/library/package/<handle:[\w\-]+>/preview'] = 'site7-studio/library/preview';
                 $event->rules['site7-studio/library/package/<handle:[\w\-]+>/render-preview'] = 'site7-studio/library/render-preview';
                 $event->rules['site7-studio/library/package/<handle:[\w\-]+>/preview-image'] = 'site7-studio/library/preview-image';
-                $event->rules['site7-studio/packages/new'] = 'site7-studio/package-authoring/new';
-                $event->rules['site7-studio/packages/<handle:[\w\-]+>/edit'] = 'site7-studio/package-authoring/edit';
                 $event->rules['site7-studio/packages/<handle:[\w\-]+>/publish'] = 'site7-studio/package-publisher/wizard';
                 $event->rules['site7-studio/publishing'] = 'site7-studio/package-publisher/index';
-                // Only the Marketplace's own navigational GET route needs an explicit
-                // rule here - actionExport/actionImportUpload/etc. are reached via the
-                // "action" hidden form field like every other package-lifecycle POST
-                // action in this plugin (see PackageActionController), which Craft
-                // resolves independently of these URL rules.
-                $event->rules['site7-studio/marketplace'] = 'site7-studio/marketplace/index';
                 $event->rules['site7-studio/commerce'] = 'site7-studio/commerce/index';
                 // Fresh-Install Setup Wizard (Phase 7) - only Step 1's own
                 // navigational GET route needs an explicit rule; every other
                 // wizard action is POST/AJAX reached via the "action" hidden
                 // form field or fetch() body param, same convention as
-                // PackageActionController.
+                // PackageActionController. Not in the sidebar while the Starter
+                // Kits are built from the old blocks (they come back built with elements).
                 $event->rules['site7-studio/install'] = 'site7-studio/install-wizard/index';
                 $event->rules['site7-studio/install/preview/<sessionUid:[\w-]+>'] = 'site7-studio/install-wizard/preview';
                 $event->rules['site7-studio/install/summary/<sessionUid:[\w-]+>'] = 'site7-studio/install-wizard/summary';

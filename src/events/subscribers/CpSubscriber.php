@@ -30,9 +30,6 @@ class CpSubscriber implements EventSubscriberInterface
             // Subscribe to Site7 Internal Registry Events
             [RegisterNavigationEvent::class, RegisterNavigationEvent::class, 'onRegisterSite7Navigation'],
             [RegisterPermissionsEvent::class, RegisterPermissionsEvent::class, 'onRegisterSite7Permissions'],
-            
-            // Subscribe to Widget Registration
-            [\craft\services\Dashboard::class, \craft\services\Dashboard::EVENT_REGISTER_WIDGET_TYPES, 'onRegisterWidgetTypes'],
         ];
     }
 
@@ -60,10 +57,9 @@ class CpSubscriber implements EventSubscriberInterface
      */
     public function onRegisterSite7Navigation(RegisterNavigationEvent $event): void
     {
-        // Four items (Site7 Engine docs/28 §7). Library holds the packages, plus
-        // "Install a Starter Kit" and "Updates" in its own sidebar; Settings holds
-        // Account & License, and in Dev Mode the authoring tools (Publishing,
-        // Marketplace, Site Kits). Every page keeps its address.
+        // Four items (Site7 Engine docs/28 §7). Library holds Sections, Cards and
+        // Updates in its own sidebar; Settings holds Account & License, and in
+        // Dev Mode the authoring tools (Publishing, Site Kits). Every page keeps its address.
         $subnav = [
             'library' => ['label' => 'Library', 'url' => 'site7-studio/sections'],
             'elements' => ['label' => 'Elements', 'url' => 'site7-studio/elements'],
@@ -117,15 +113,5 @@ class CpSubscriber implements EventSubscriberInterface
         ] as $handle => $label) {
             $event->registry->registerPermission('Site7 Studio', $handle, ['label' => $label]);
         }
-    }
-
-    /**
-     * Registers Site7 Studio dashboard widgets.
-     *
-     * @param \craft\events\RegisterComponentTypesEvent $event
-     */
-    public function onRegisterWidgetTypes(\craft\events\RegisterComponentTypesEvent $event): void
-    {
-        $event->types[] = \site7\studio\widgets\LibraryWidget::class;
     }
 }

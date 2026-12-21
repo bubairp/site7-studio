@@ -183,13 +183,6 @@ class PackageActionController extends Controller
             return $this->redirectToPostedUrl();
         }
 
-        // Grab the type before deleting - once the record's gone there's
-        // nothing left to look it up from, and the caller needs it to land
-        // back on the right type-filtered Library view (Sections stay on
-        // Sections, Templates stay on Templates, etc.) instead of the default.
-        $record = Site7Studio::getInstance()->packageManager->getPackageByHandle($handle);
-        $type = $record->type ?? 'section';
-
         $success = Site7Studio::getInstance()->packageManager->deletePackage($handle);
 
         if ($success) {
@@ -199,7 +192,7 @@ class PackageActionController extends Controller
             } else {
                 Craft::$app->getSession()->setNotice(Craft::t('site7-studio', 'Package deleted successfully.'));
             }
-            return $this->redirect('site7-studio/library?type=' . $type);
+            return $this->redirect('site7-studio/sections');
         }
 
         Craft::$app->getSession()->setError(Craft::t('site7-studio', 'Could not delete package.'));
@@ -232,139 +225,15 @@ class PackageActionController extends Controller
             return $this->redirectToPostedUrl();
         }
 
-        $record = Site7Studio::getInstance()->packageManager->getPackageByHandle($handle);
-        $type = $record->type ?? 'section';
-
         $success = Site7Studio::getInstance()->packageManager->detachPackage($handle);
 
         if ($success) {
             Craft::$app->getSession()->setNotice(Craft::t('site7-studio', 'Package detached. Its live Craft Section/Entry Type/Fields were left untouched.'));
-            return $this->redirect('site7-studio/library?type=' . $type);
+            return $this->redirect('site7-studio/sections');
         }
 
         Craft::$app->getSession()->setError(Craft::t('site7-studio', 'Could not detach package.'));
         return $this->redirectToPostedUrl();
-    }
-
-    /**
-     * Gets the serialized block structures for a template to inject into Matrix.
-     */
-    public function actionGetTemplateBlocks()
-    {
-        $this->requireAcceptsJson();
-
-        $handle = Craft::$app->getRequest()->getRequiredParam('handle');
-
-        $service = new \site7\studio\services\TemplateInsertionService();
-        $blocks = $service->getTemplateBlocks($handle);
-
-        return $this->asJson([
-            'success' => true,
-            'blocks' => $blocks
-        ]);
-    }
-
-    /**
-     * The Content Browser's Insert for a Template: duplicates its page's
-     * blocks into the page being edited (TemplateInsertionService::insertIntoPage()).
-     * Element permissions are checked by Craft's duplicateElement().
-     */
-    public function actionInsertTemplate()
-    {
-        $this->requirePostRequest();
-        $this->requireAcceptsJson();
-
-        $request = Craft::$app->getRequest();
-        try {
-            $result = (new \site7\studio\services\TemplateInsertionService())->insertIntoPage(
-                (string)$request->getRequiredBodyParam('handle'),
-                (int)$request->getRequiredBodyParam('ownerId'),
-                (int)$request->getRequiredBodyParam('fieldId'),
-                (int)$request->getRequiredBodyParam('siteId'),
-            );
-        } catch (\yii\web\HttpException $e) {
-            throw $e;
-        } catch (\Throwable $e) {
-            return $this->asFailure($e->getMessage());
-        }
-
-        return $this->asJson(['success' => true] + $result);
-    }
-
-    /**
-     * Gets the data for the Site7 Content Browser (pattern-browser.js).
-     */
-    public function actionGetBrowserData()
-    {
-        $this->requireAcceptsJson();
-
-        $type = Craft::$app->getRequest()->getParam('type', 'section');
-        
-        $allPackages = Site7Studio::getInstance()->packageManager->getAllPackages();
-        $packages = array_filter($allPackages, function($p) use ($type) {
-            // Only display enabled packages in the Content Browser
-            if ($p->status !== 'enabled') {
-                return false;
-            }
-            if (strtolower($type) === 'all') {
-                return true;
-            }
-            return strtolower($p->type) === strtolower($type);
-        });
-        
-        $data = [];
-        foreach ($packages as $pkg) {
-            $manifest = $pkg->getManifest();
-            
-            $tags = $pkg->tags ?? [];
-            if (is_string($tags)) {
-                $tags = array_map('trim', explode(',', $tags));
-            }
-            
-            $blockTypeHandle = null;
-            $blockTypeId = null;
-            if (strtolower($pkg->type) === 'section') {
-                $packagePath = Site7Studio::getInstance()->packageManager->getPackagePath($pkg->handle);
-                if ($packagePath) {
-                    $matrixYamlPath = $packagePath . '/matrix.yaml';
-                    if (file_exists($matrixYamlPath)) {
-                        $matrixData = \Symfony\Component\Yaml\Yaml::parseFile($matrixYamlPath);
-                        if (isset($matrixData['blocks'][0]['handle'])) {
-                            $blockTypeHandle = $matrixData['blocks'][0]['handle'];
-                            // The entry type's real ID, so the client can match it exactly
-                            // instead of relying on fuzzy label/handle string matching -
-                            // see pattern-matrix.js's resolveCreateAttributes().
-                            $entryType = Craft::$app->getEntries()->getEntryTypeByHandle($blockTypeHandle);
-                            $blockTypeId = $entryType?->id;
-                        }
-                    }
-                }
-            }
-            
-            $data[] = [
-                'handle' => $pkg->handle,
-                'name' => $pkg->name,
-                'type' => $pkg->type,
-                'status' => $pkg->status,
-                'description' => $pkg->description,
-                'category' => $pkg->category ?? 'Uncategorized',
-                'tags' => $tags,
-                'version' => $pkg->version,
-                'author' => $pkg->author ?? 'Unknown',
-                'requires' => $manifest->requires ?? [],
-                'previewImageUrl' => \craft\helpers\UrlHelper::cpUrl('site7-studio/library/package/' . $pkg->handle . '/preview-image'),
-                'renderUrl' => \craft\helpers\UrlHelper::cpUrl('site7-studio/library/package/' . $pkg->handle . '/render-preview'),
-                'blockTypeHandle' => $blockTypeHandle,
-                'blockTypeId' => $blockTypeId,
-                // Templates: what Insert brings (content or layout only).
-                'insertMode' => strtolower($pkg->type) === 'template' ? (new \site7\studio\services\TemplateInsertionService())->insertMode($pkg->handle) : null,
-            ];
-        }
-
-        return $this->asJson([
-            'success' => true,
-            'packages' => $data
-        ]);
     }
 
     /**

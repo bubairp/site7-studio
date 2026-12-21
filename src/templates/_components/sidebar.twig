@@ -10,20 +10,12 @@
 {% set libraryItems = {
     sections: { label: 'Sections', url: 'site7-studio/sections' },
     cards: { label: 'Cards', url: 'site7-studio/sections?type=card' },
-    blocks: { label: 'Old blocks', url: 'site7-studio/library?type=section' },
-    templates: { label: 'Templates', url: 'site7-studio/library?type=template' },
-    kits: { label: 'Starter Kits', url: 'site7-studio/library?type=starter-kit' },
 } %}
-{# Shared Resources are an authoring concern: Dev Mode only. #}
-{% if craft.app.config.general.devMode %}
-    {% set libraryItems = libraryItems|merge({
-        sharedResources: { label: 'Shared Resources', url: 'site7-studio/library/shared-resources' },
-    }) %}
-{% endif %}
+{# The old blocks, templates and starter kits are gone: pages are built from
+   elements now (docs/28). The install wizard stays reachable by URL only. #}
 {% set sidebarItems = {
     library: { heading: 'Library', nested: libraryItems },
     site: { heading: 'This site', nested: {
-        install: { label: 'Install a Starter Kit', url: 'site7-studio/install' },
         update: { label: 'Updates', url: 'site7-studio/update' },
     } },
 } %}
