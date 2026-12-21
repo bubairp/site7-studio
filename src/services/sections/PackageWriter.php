@@ -50,6 +50,14 @@ final class PackageWriter
             throw new \InvalidArgumentException("Package handle \"$handle\" must be kebab-case.");
         }
         $this->dir = rtrim($dir, '/') . '/' . $handle;
+        // Where Agent 7 may use it (fits: written by the library repo's tools/fits.php, or by hand): kept on a new export
+        $fits = null;
+        if (is_file($this->dir . '/manifest.json')) {
+            try {
+                $fits = Json::decode((string) file_get_contents($this->dir . '/manifest.json'))['fits'] ?? null;
+            } catch (\Throwable) {
+            }
+        }
         FileHelper::removeDirectory($this->dir);
         FileHelper::createDirectory($this->dir . '/images');
         $this->images = $this->elements = $this->requires = $this->leftOut = [];
@@ -79,6 +87,10 @@ final class PackageWriter
             'leftOut' => array_values(array_keys($this->leftOut)),
             'source' => ['uid' => (string) $root->getCanonicalUid(), 'site' => Craft::$app->getSites()->getPrimarySite()->getBaseUrl()],
         ];
+        $fits = $meta['fits'] ?? $fits;
+        if (is_array($fits)) {
+            $manifest['fits'] = $fits;
+        }
         sort($manifest['elements']);
         file_put_contents($this->dir . '/content.json', Json::encode($content, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n");
         file_put_contents($this->dir . '/manifest.json', Json::encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n");
