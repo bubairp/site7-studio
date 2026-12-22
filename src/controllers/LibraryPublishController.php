@@ -14,6 +14,7 @@ use site7\studio\services\sections\LibraryMakers;
 use site7\studio\services\sections\PackageCheck;
 use site7\studio\services\sections\PackageVersion;
 use site7\studio\services\sections\PackageWriter;
+use site7\studio\services\sections\PackageZip;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
 
@@ -74,9 +75,35 @@ class LibraryPublishController extends Controller
             return $this->page($entry, $state, $values, $check);
         }
 
-        $check = (new PackageCheck())->check($entry, $values['handle'], $values['version'], $package, $this->previewFile($entry, $state) !== null);
-        if ($request->getBodyParam('intent') !== 'save' || $check['errors']) {
+        $preview = $this->previewFile($entry, $state);
+        $check = (new PackageCheck())->check($entry, $values['handle'], $values['version'], $package, $preview !== null);
+        $intent = (string) $request->getBodyParam('intent');
+        if ($intent === 'save' && !LibraryFolder::isRepo()) {
+            $check['errors'][] = Craft::t('site7-studio', 'This site’s library folder is not the library repo. Download the package and import it on a team machine.');
+        }
+        if (!in_array($intent, ['save', 'download'], true) || $check['errors']) {
             return $this->page($entry, $state, $values, $check);
+        }
+
+        if ($intent === 'download') {
+            // docs/64 §6: the package as a zip, for Library → Import package on a team machine
+            try {
+                $zipFile = (new PackageZip())->build($entry, $values['handle'], [
+                    'title' => $values['title'],
+                    'version' => $values['version'],
+                    'description' => $values['description'],
+                    'category' => $values['category'],
+                ], $preview);
+            } catch (\Throwable $e) {
+                Craft::error('Library zip failed: ' . $e->getMessage(), __METHOD__);
+                $check['errors'][] = Craft::t('site7-studio', 'The zip couldn’t be made: {message}', ['message' => $e->getMessage()]);
+
+                return $this->page($entry, $state, $values, $check);
+            }
+            $data = (string) file_get_contents($zipFile);
+            @unlink($zipFile);
+
+            return $this->response->sendContentAsFile($data, $values['handle'] . '-' . $values['version'] . '.zip', ['mimeType' => 'application/zip']);
         }
 
         $dir = LibraryFolder::path() . '/' . LibraryFolder::TYPES[$state['type']];
@@ -124,7 +151,8 @@ class LibraryPublishController extends Controller
             $error = Craft::t('site7-studio', 'Pick a WebP, PNG or JPEG picture under 8 MB.');
         }
         if (!$error) {
-            $target = $state['package'] ? $state['package']['dir'] . '/' . LibraryFolder::PREVIEW : $this->pendingFile($entry);
+            // Not into a library folder that is not the repo (a live site's copy): it waits for the zip
+            $target = $state['package'] && LibraryFolder::isRepo() ? $state['package']['dir'] . '/' . LibraryFolder::PREVIEW : $this->pendingFile($entry);
             try {
                 FileHelper::createDirectory(dirname($target));
                 $image = Craft::$app->getImages()->loadImage($file->tempName);
@@ -168,7 +196,11 @@ class LibraryPublishController extends Controller
 
     private function previewFile(Entry $entry, array $state): ?string
     {
-        $file = $state['package'] ? $state['package']['dir'] . '/' . LibraryFolder::PREVIEW : $this->pendingFile($entry);
+        $pending = $this->pendingFile($entry);
+        if (!$state['package'] || (!LibraryFolder::isRepo() && is_file($pending))) {
+            return is_file($pending) ? $pending : null;
+        }
+        $file = $state['package']['dir'] . '/' . LibraryFolder::PREVIEW;
 
         return is_file($file) ? $file : null;
     }
@@ -190,11 +222,12 @@ class LibraryPublishController extends Controller
             'values' => $values,
             'check' => $check,
             'path' => LibraryFolder::path(),
+            'isRepo' => LibraryFolder::isRepo(),
             'previewImage' => $this->previewImageUrl($entry),
             'previewPage' => UrlHelper::siteUrl('site7-studio-preview/' . $entry->id),
             // Drafts of it: the library gets the published version
             'hasDrafts' => Entry::find()->draftOf($entry)->status(null)->exists(),
-        ]);
+        ], \craft\web\View::TEMPLATE_MODE_CP);
     }
 
     /** The published entry of one of the library's sections. */

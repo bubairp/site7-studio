@@ -272,6 +272,7 @@ class Site7Studio extends Plugin
                 // Add / Update in library from an entry's Library box (docs/64), for the library team
                 $event->rules['site7-studio/library/add/<entryId:\d+>'] = 'site7-studio/library-publish/index';
                 $event->rules['site7-studio/library/preview-image/<entryId:\d+>'] = 'site7-studio/library-publish/preview-image';
+                $event->rules['site7-studio/library/import'] = 'site7-studio/library-import/index';
                 // Without this explicit rule, Craft's CP falls back to
                 // rendering templates/settings.twig directly (since a matching
                 // template file exists), bypassing SettingsController

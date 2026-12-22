@@ -29,6 +29,15 @@ final class LibraryFolder
         return is_string($value) && isset(self::TYPES[$value]) ? $value : 'section';
     }
 
+    /**
+     * Whether the folder is the library repo (a git checkout we can write to): Add to library writes there. Else
+     * (a live site, whose copy comes with deploy) Add to library gives a zip instead (docs/64 §6).
+     */
+    public static function isRepo(): bool
+    {
+        return file_exists(self::path() . '/.git') && is_writable(self::path());
+    }
+
     /** @var array<string, array>|null */
     private static ?array $cache = null;
 

@@ -107,14 +107,23 @@
 
             <div class="buttons">
                 <button type="submit" name="intent" value="check" class="btn">{{ 'Check'|t('site7-studio') }}</button>
-                <button type="submit" name="intent" value="save" class="btn submit">{{ title }}</button>
+                {% if isRepo %}
+                    <button type="submit" name="intent" value="save" class="btn submit">{{ title }}</button>
+                    <button type="submit" name="intent" value="download" class="btn">{{ 'Download .zip'|t('site7-studio') }}</button>
+                {% else %}
+                    <button type="submit" name="intent" value="download" class="btn submit">{{ 'Download package (.zip)'|t('site7-studio') }}</button>
+                {% endif %}
             </div>
-            <p class="light smalltext">{{ 'It is written to {path}.'|t('site7-studio', {path: path ~ '/' ~ {section: 'sections', card: 'cards', template: 'templates'}[state.type]}) }}</p>
+            {% if isRepo %}
+                <p class="light smalltext">{{ 'It is written to {path}.'|t('site7-studio', {path: path ~ '/' ~ {section: 'sections', card: 'cards', template: 'templates'}[state.type]}) }}</p>
+            {% else %}
+                <p class="light smalltext">{{ 'This site’s library folder is not the library repo, so nothing is written here. Import the zip on a team machine: Library → Import package.'|t('site7-studio') }}</p>
+            {% endif %}
         </form>
 
         <hr>
         <h2>{{ 'Preview picture'|t('site7-studio') }}</h2>
-        <p class="light">{{ inLibrary ? 'Shown on its library card.'|t('site7-studio') : 'Shown on its library card. Made now, it goes with it on Add.'|t('site7-studio') }}</p>
+        <p class="light">{{ not isRepo ? 'Shown on its library card. It goes in the zip.'|t('site7-studio') : (inLibrary ? 'Shown on its library card.'|t('site7-studio') : 'Shown on its library card. Made now, it goes with it on Add.'|t('site7-studio')) }}</p>
         <div class="site7-preview-current">
             <img data-site7-preview-image src="{{ previewImage ?? '' }}" alt="{{ 'Preview of {title}'|t('site7-studio', {title: values.title}) }}"{% if not previewImage %} hidden{% endif %}>
             {% if not previewImage %}<p class="light" data-site7-preview-empty>{{ 'No preview picture yet.'|t('site7-studio') }}</p>{% endif %}

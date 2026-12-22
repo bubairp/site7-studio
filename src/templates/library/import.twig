@@ -1,0 +1,36 @@
+{#
+ # Library → Import package (docs/64 §6): a package zip from Add to library on a live site.
+ #}
+{% extends "_layouts/cp" %}
+{% import "_includes/forms" as forms %}
+{% set title = 'Import package'|t('site7-studio') %}
+{% set selectedSubnavItem = "library" %}
+{% set crumbs = [
+    { label: 'Library'|t('site7-studio'), url: url('site7-studio/sections') },
+] %}
+
+{% block content %}
+    <div class="readable site7-publish">
+        <p>{{ 'A package .zip made by Add to library on a live site. It goes into the library folder; a package that is there already is replaced only by a newer version.'|t('site7-studio') }}</p>
+        {% if not isRepo %}
+            <p class="warning has-icon"><span class="icon" aria-hidden="true"></span><span>{{ 'This site’s library folder is not the library repo: import on a team machine to keep it.'|t('site7-studio') }}</span></p>
+        {% endif %}
+        {% if error %}
+            <p class="error has-icon" role="alert"><span class="icon" aria-hidden="true"></span><span>{{ error }}</span></p>
+        {% endif %}
+
+        <form method="post" accept-charset="UTF-8" enctype="multipart/form-data">
+            {{ csrfInput() }}
+            {{ actionInput('site7-studio/library-import/save') }}
+            {{ forms.field({
+                label: 'Package .zip'|t('site7-studio'),
+                id: 'site7-import-file',
+                required: true,
+            }, '<input type="file" id="site7-import-file" name="package" accept=".zip,application/zip" required>') }}
+            <div class="buttons">
+                <button type="submit" class="btn submit">{{ 'Import'|t('site7-studio') }}</button>
+            </div>
+            <p class="light smalltext">{{ 'It goes to {path}. Commit it in the library repo after.'|t('site7-studio', {path: path}) }}</p>
+        </form>
+    </div>
+{% endblock %}

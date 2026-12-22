@@ -22,6 +22,12 @@
     </form>
 {% endblock %}
 
+{% block actionButton %}
+    {% if canImport %}
+        <a href="{{ url('site7-studio/library/import') }}" class="btn">{{ 'Import package'|t('site7-studio') }}</a>
+    {% endif %}
+{% endblock %}
+
 {% macro elementList(handles) %}
     {%- set names = [] -%}
     {%- for handle in handles -%}

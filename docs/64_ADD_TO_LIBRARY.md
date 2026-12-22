@@ -1,7 +1,7 @@
 # 64 — Add to library (from the control panel)
 
 A Saved Section, Custom Card or Entry template goes to the section library from its own edit page, without the
-console. Step 1 of 4 is built (this file); preview pictures, zip for live sites and Update on client sites follow.
+console. Steps 1-3 of 4 are built (this file); Update on client sites follows.
 
 ## 1. Who sees it
 
@@ -69,3 +69,25 @@ The Add/Update page has a **Preview picture** part under the form.
 - Where it goes: `<package>/preview.webp` if the entry is in the library already; otherwise
   `storage/site7-studio/library-previews/<entryId>.webp`, moved into the package on **Add to library**.
 - Check warns when there is no preview.
+
+## 6. Live sites: zip and Import package
+
+`LibraryFolder::isRepo()`: the library folder is the library repo when it has `.git` and can be written to.
+
+- **Repo** (a team machine): Add/Update writes to the folder as above; **Download .zip** is there too.
+- **Not the repo** (a live site, whose library copy comes with deploy): nothing is written to the folder. The
+  button is **Download package (.zip)**; Add is refused if posted anyway. A preview made there waits in
+  `storage/site7-studio/library-previews/` and goes in the zip.
+- The zip (`PackageZip::build`) holds `<sections|cards|templates>/<handle>/` with manifest.json, content.json,
+  images/ and preview.webp.
+- **Library → Import package** (makers only, button on the Library screen) puts a zip into the folder
+  (`PackageZip::import`):
+  - only files of one package, at `<type folder>/<handle>/` (manifest.json, content.json, preview.webp,
+    images/*.webp|png|jpg|jpeg|gif|svg|mp4|webm); anything else, `..` or a second package refuses the whole zip;
+  - at most 400 files and 80 MB unpacked;
+  - manifest handle/type must match the folder, version must be valid, every picture it lists must be there;
+  - a package already in the library is replaced only by a newer version;
+  - unpacked into `.import-*` next to the library, SVGs cleaned (Craft's SVG sanitizer), then moved in; the old
+    folder is moved aside first and put back if the move fails.
+- After an import on a team machine: commit it in the library repo.
+- Later, with Commerce24, a live site can send the package there instead of a zip.

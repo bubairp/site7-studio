@@ -53,6 +53,7 @@ class SectionLibraryController extends Controller
             'packages' => $rows,
             'path' => LibraryFolder::path(),
             'canInstall' => Craft::$app->getUser()->checkPermission('managePackages'),
+            'canImport' => \site7\studio\services\sections\LibraryMakers::current(),
         ]);
     }
 
