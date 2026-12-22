@@ -1,7 +1,7 @@
 # 64 — Add to library (from the control panel)
 
 A Saved Section, Custom Card or Entry template goes to the section library from its own edit page, without the
-console. Steps 1-3 of 4 are built (this file); Update on client sites follows.
+console. All 4 steps are built (this file).
 
 ## 1. Who sees it
 
@@ -91,3 +91,22 @@ The Add/Update page has a **Preview picture** part under the form.
     folder is moved aside first and put back if the move fails.
 - After an import on a team machine: commit it in the library repo.
 - Later, with Commerce24, a live site can send the package there instead of a zip.
+
+## 7. Installs, Update, Turn on
+
+- Table `site7_library_installs` (migration m261222_140000, schemaVersion 1.0.10): entryId (cascade), type,
+  handle, version, fingerprint, dates. `LibraryInstalls` reads and writes it.
+- Install and Update record the package version and the entry's fingerprint right after saving
+  (`PackageInstaller::install()`, in one transaction with the save).
+- Entries installed before the table got a row with the library's version at migration time and no fingerprint.
+- Library cards: "Installed 1.0.0"; "1.0.1 in the library" and **Update to 1.0.1** when the library is newer;
+  templates show On / Off. **Details** (or **Turn on… / Turn off…**) opens the package page
+  `site7-studio/sections/<type>/<handle>` (permission managePackages, like Install).
+- **Update** (`PackageInstaller::install($dir, $entry)`): the same entry gets the package's title, fields and rows
+  (old rows go to the trash), so pages that use it show the new version; a template stays on or off. The page warns
+  first, no dialog:
+  - the site changed it since it was installed (fingerprint differs), or that is not known (no fingerprint);
+  - where it is used (`PackageUsage`).
+- **Turn on / Turn off** (Entry templates, `TemplateSwitch`): Turn on switches the other templates that are on for
+  the same section off (the theme draws with the newest live one, so one on per section); the page names them
+  first.

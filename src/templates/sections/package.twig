@@ -1,0 +1,78 @@
+{#
+ # Library → an installed package (docs/64 §7): Update to the library's newer version, and for an Entry template
+ # Turn on / Turn off. What each one changes is said here, before the button: no confirm dialogs.
+ #}
+{% extends "_layouts/cp" %}
+{% set title = entry.title %}
+{% set selectedSubnavItem = "library" %}
+{% set kind = {section: 'Saved Section', card: 'Custom card', template: 'Entry template'}[type] %}
+{% set crumbs = [
+    { label: 'Library'|t('site7-studio'), url: url('site7-studio/sections', {type: type}) },
+] %}
+
+{% block actionButton %}
+    <a href="{{ entry.cpEditUrl }}" class="btn">{{ 'Edit'|t('site7-studio') }}</a>
+{% endblock %}
+
+{% block content %}
+    <div class="readable site7-publish">
+        <p>
+            {{ '{kind} “{title}”'|t('site7-studio', {kind: kind|t('site7-studio'), title: entry.title}) }}
+            · {{ 'Package {handle}'|t('site7-studio', {handle: handle}) }}
+        </p>
+        <ul class="site7-package-facts">
+            <li>{{ 'Installed: {version}'|t('site7-studio', {version: install.version ?? 'not known (installed before versions were kept)'|t('site7-studio')}) }}</li>
+            <li>{{ 'In the library: {version}'|t('site7-studio', {version: package.manifest.version ?? '?'}) }}</li>
+        </ul>
+
+        <h2>{{ 'Update'|t('site7-studio') }}</h2>
+        {% if update %}
+            <p>{{ 'Update puts the library’s {version} in place of what this site has: the same entry gets the new content.'|t('site7-studio', {version: update}) }}</p>
+            {% if changed %}
+                <p class="warning has-icon"><span class="icon" aria-hidden="true"></span><span>{{ 'This site changed it after it was installed. Update replaces those changes.'|t('site7-studio') }}</span></p>
+            {% elseif changed is null %}
+                <p class="warning has-icon"><span class="icon" aria-hidden="true"></span><span>{{ 'Whether this site changed it is not known. Update replaces any changes.'|t('site7-studio') }}</span></p>
+            {% endif %}
+            {% if usedOn|length %}
+                <p class="warning has-icon"><span class="icon" aria-hidden="true"></span><span>{{ 'It is used on: {list}. They show the new version too.'|t('site7-studio', {list: usedOn|join(', ')}) }}</span></p>
+            {% endif %}
+            <form method="post" accept-charset="UTF-8">
+                {{ csrfInput() }}
+                {{ actionInput('site7-studio/section-library/update') }}
+                {{ hiddenInput('type', type) }}
+                {{ hiddenInput('handle', handle) }}
+                <div class="buttons">
+                    <button type="submit" class="btn submit">{{ 'Update to {version}'|t('site7-studio', {version: update}) }}</button>
+                </div>
+            </form>
+        {% else %}
+            <p class="light">{{ install ? 'It is up to date.'|t('site7-studio') : 'Nothing to update: which version it is was not kept.'|t('site7-studio') }}</p>
+        {% endif %}
+
+        {% if type == 'template' %}
+            <hr>
+            <h2>{{ isOn ? 'On'|t('site7-studio') : 'Off'|t('site7-studio') }}</h2>
+            {% set sectionName = forSection ? forSection.name : '?' %}
+            {% if isOn %}
+                <p>{{ '{section} entries are drawn with this template. Turned off, they use the theme’s own layout (or another template for them that is on).'|t('site7-studio', {section: sectionName}) }}</p>
+            {% else %}
+                <p>{{ 'Turned on, every {section} entry is drawn with this template.'|t('site7-studio', {section: sectionName}) }}</p>
+                {% if othersOn|length %}
+                    <p class="warning has-icon"><span class="icon" aria-hidden="true"></span><span>{{ 'On now for {section}: {list}. It is turned off.'|t('site7-studio', {section: sectionName, list: othersOn|map(t => t.title)|join(', ')}) }}</span></p>
+                {% endif %}
+                {% if not forSection %}
+                    <p class="warning has-icon"><span class="icon" aria-hidden="true"></span><span>{{ 'This site has no section for it yet: it waits for one.'|t('site7-studio') }}</span></p>
+                {% endif %}
+            {% endif %}
+            <form method="post" accept-charset="UTF-8">
+                {{ csrfInput() }}
+                {{ actionInput('site7-studio/section-library/switch') }}
+                {{ hiddenInput('handle', handle) }}
+                {{ hiddenInput('on', isOn ? '' : '1') }}
+                <div class="buttons">
+                    <button type="submit" class="btn{{ isOn ? '' : ' submit' }}">{{ isOn ? 'Turn off'|t('site7-studio') : 'Turn on'|t('site7-studio') }}</button>
+                </div>
+            </form>
+        {% endif %}
+    </div>
+{% endblock %}

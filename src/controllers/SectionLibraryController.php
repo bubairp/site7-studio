@@ -7,7 +7,9 @@ use craft\web\Controller;
 use site7\studio\services\elements\ElementSwitch;
 use site7\studio\services\sections\LibraryFolder;
 use site7\studio\services\sections\PackageInstaller;
+use site7\studio\services\sections\LibraryInstalls;
 use site7\studio\services\sections\PackageUsage;
+use site7\studio\services\sections\TemplateSwitch;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
 
@@ -26,6 +28,7 @@ class SectionLibraryController extends Controller
 
         $installed = LibraryFolder::installedAll($type);
         $off = ElementSwitch::off();
+        $installs = LibraryInstalls::forEntries(array_map(fn ($e) => (int) $e->id, array_values($installed)));
         $rows = [];
         foreach (LibraryFolder::packages($type) as $package) {
             $m = $package['manifest'];
@@ -42,7 +45,10 @@ class SectionLibraryController extends Controller
                 'elements' => $m['elements'] ?? [],
                 'off' => array_values(array_intersect($m['elements'] ?? [], $off)),
                 'hasImage' => LibraryFolder::picture($package) !== null,
-                'entry' => $installed[$package['handle']] ?? null,
+                'entry' => $entry = $installed[$package['handle']] ?? null,
+                'installedVersion' => $entry ? (string) ($installs[(int) $entry->id]['version'] ?? '') : '',
+                'update' => $entry ? LibraryInstalls::updateFor($installs[(int) $entry->id] ?? null, $package) : null,
+                'on' => $entry && $type === 'template' && $entry->getStatus() === \craft\elements\Entry::STATUS_LIVE,
                 'for' => $type === 'template' ? (string) ($this->templateFor($package['dir']) ?? '') : '',
             ];
         }
@@ -118,6 +124,108 @@ class SectionLibraryController extends Controller
         Craft::$app->getSession()->setNotice(Craft::t('site7-studio', '“{title}” removed. It’s in the trash, where it can be restored.', ['title' => $entry->title]));
 
         return $this->redirectToPostedUrl();
+    }
+
+    /**
+     * An installed package's page (docs/64 §7): the installed and the library version, Update (with what it
+     * replaces and where it shows), and for an Entry template Turn on / Turn off. No dialogs: the warnings are here.
+     */
+    public function actionPackage(string $type, string $handle): Response
+    {
+        $this->requirePermission('managePackages');
+        [$type, $package, $entry] = $this->installedPackage($type, $handle);
+        $row = LibraryInstalls::of((int) $entry->id);
+        $isTemplate = $type === 'template';
+
+        return $this->renderTemplate('site7-studio/sections/package', [
+            'type' => $type,
+            'handle' => $handle,
+            'package' => $package,
+            'entry' => $entry,
+            'install' => $row,
+            'update' => LibraryInstalls::updateFor($row, $package),
+            'changed' => LibraryInstalls::changed($entry, $row),
+            'usedOn' => (new PackageUsage())->usedOn($type, $entry),
+            'isOn' => $isTemplate && $entry->getStatus() === \craft\elements\Entry::STATUS_LIVE,
+            'forSection' => $isTemplate ? Craft::$app->getEntries()->getSectionByHandle(TemplateSwitch::sectionOf($entry)) : null,
+            'othersOn' => $isTemplate ? TemplateSwitch::othersOn($entry) : [],
+        ], \craft\web\View::TEMPLATE_MODE_CP);
+    }
+
+    /** Update: the installed entry gets the library's newer version (its own changes are replaced). */
+    public function actionUpdate(): ?Response
+    {
+        $this->requirePostRequest();
+        $this->requirePermission('managePackages');
+        $request = Craft::$app->getRequest();
+        [$type, $package, $entry] = $this->installedPackage((string) $request->getRequiredBodyParam('type'), (string) $request->getRequiredBodyParam('handle'));
+        $version = LibraryInstalls::updateFor(LibraryInstalls::of((int) $entry->id), $package);
+        if ($version === null) {
+            Craft::$app->getSession()->setError(Craft::t('site7-studio', 'There is no newer version to update to.'));
+
+            return $this->redirect($this->packageUrl($type, $package['handle']));
+        }
+        try {
+            $result = (new PackageInstaller())->install($package['dir'], $entry);
+        } catch (\Throwable $e) {
+            Craft::error('Library update failed: ' . $e->getMessage(), __METHOD__);
+            Craft::$app->getSession()->setError($e->getMessage());
+
+            return $this->redirect($this->packageUrl($type, $package['handle']));
+        }
+        $message = Craft::t('site7-studio', '“{title}” updated to {version}.', ['title' => $result['entry']->title, 'version' => $version]);
+        if ($result['todo']) {
+            $message .= ' ' . Craft::t('site7-studio', 'To check: {list}', ['list' => implode(' ', $result['todo'])]);
+        }
+        Craft::$app->getSession()->setNotice($message);
+
+        return $this->redirect($this->packageUrl($type, $package['handle']));
+    }
+
+    /** Entry templates: on (the others for its section off) or off. */
+    public function actionSwitch(): ?Response
+    {
+        $this->requirePostRequest();
+        $this->requirePermission('managePackages');
+        $request = Craft::$app->getRequest();
+        [$type, $package, $entry] = $this->installedPackage('template', (string) $request->getRequiredBodyParam('handle'));
+        try {
+            if ($request->getBodyParam('on')) {
+                $off = TemplateSwitch::turnOn($entry);
+                $message = Craft::t('site7-studio', '“{title}” is on.', ['title' => $entry->title]);
+                if ($off) {
+                    $message .= ' ' . Craft::t('site7-studio', 'Switched off: {list}.', ['list' => implode(', ', array_map(fn ($e) => $e->title, $off))]);
+                }
+            } else {
+                TemplateSwitch::turnOff($entry);
+                $message = Craft::t('site7-studio', '“{title}” is off.', ['title' => $entry->title]);
+            }
+        } catch (\Throwable $e) {
+            Craft::$app->getSession()->setError($e->getMessage());
+
+            return $this->redirect($this->packageUrl($type, $package['handle']));
+        }
+        Craft::$app->getSession()->setNotice($message);
+
+        return $this->redirect($this->packageUrl($type, $package['handle']));
+    }
+
+    /** @return array{0: string, 1: array, 2: \craft\elements\Entry} */
+    private function installedPackage(string $type, string $handle): array
+    {
+        $type = LibraryFolder::type($type);
+        $package = LibraryFolder::validHandle($handle) ? LibraryFolder::find($type, $handle) : null;
+        $entry = $package ? LibraryFolder::installed($type, $handle) : null;
+        if (!$package || !$entry) {
+            throw new NotFoundHttpException('No such installed package.');
+        }
+
+        return [$type, $package, $entry];
+    }
+
+    private function packageUrl(string $type, string $handle): string
+    {
+        return \craft\helpers\UrlHelper::cpUrl("site7-studio/sections/$type/$handle");
     }
 
     /** The picker in the builder field ("Add from library"): every section, as JSON. */

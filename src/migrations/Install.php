@@ -56,6 +56,7 @@ class Install extends Migration
             m261015_120000_reindex_library_content::class,
             m261026_120000_fix_block_template_baseline_paths::class,
             m261222_120000_drop_old_package_system_tables::class,
+            m261222_140000_create_library_installs_table::class,
         ];
     }
 

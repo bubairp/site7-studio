@@ -48,8 +48,20 @@
                             {% if package.entry %}
                                 <span class="status-label teal">
                                     <span class="status teal"></span>
-                                    <span class="status-label-text">{{ 'Installed'|t('site7-studio') }}</span>
+                                    <span class="status-label-text">{{ package.installedVersion ? 'Installed {version}'|t('site7-studio', {version: package.installedVersion}) : 'Installed'|t('site7-studio') }}</span>
                                 </span>
+                                {% if type == 'template' %}
+                                    <span class="status-label {{ package.on ? 'green' : 'gray' }}">
+                                        <span class="status {{ package.on ? 'green' : 'gray' }}"></span>
+                                        <span class="status-label-text">{{ package.on ? 'On'|t('site7-studio') : 'Off'|t('site7-studio') }}</span>
+                                    </span>
+                                {% endif %}
+                                {% if package.update %}
+                                    <span class="status-label orange">
+                                        <span class="status orange"></span>
+                                        <span class="status-label-text">{{ '{version} in the library'|t('site7-studio', {version: package.update}) }}</span>
+                                    </span>
+                                {% endif %}
                             {% else %}
                                 <span class="status-label gray">
                                     <span class="status gray"></span>
@@ -88,8 +100,12 @@
                                 {% endif %}
                                 <div class="site7-card-action flex flex-nowrap flex-gap-xs">
                                     {% if package.entry %}
+                                        {% if canInstall and package.update %}
+                                            <a class="btn small submit" href="{{ url('site7-studio/sections/' ~ type ~ '/' ~ package.handle) }}">{{ 'Update to {version}'|t('site7-studio', {version: package.update}) }}</a>
+                                        {% endif %}
                                         <a class="btn small" href="{{ package.entry.cpEditUrl }}">{{ 'Edit'|t('site7-studio') }}</a>
                                         {% if canInstall %}
+                                            <a class="btn small" href="{{ url('site7-studio/sections/' ~ type ~ '/' ~ package.handle) }}">{{ type == 'template' ? (package.on ? 'Turn off…'|t('site7-studio') : 'Turn on…'|t('site7-studio')) : 'Details'|t('site7-studio') }}</a>
                                             {# Soft-deletes (Craft's trash), and refuses while it's used: no confirm dialog #}
                                             <form method="post" accept-charset="UTF-8" class="site7-inline-action-form">
                                                 {{ csrfInput() }}

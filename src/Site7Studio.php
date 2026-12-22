@@ -50,7 +50,7 @@ class Site7Studio extends Plugin
      */
     public const RELEASE = '1.3.0';
 
-    public string $schemaVersion = '1.0.9';
+    public string $schemaVersion = '1.0.10';
     public bool $hasCpSettings = true;
     public bool $hasCpSection = true;
 
@@ -269,6 +269,8 @@ class Site7Studio extends Plugin
                 // The section library (docs/28): sections and cards built with elements
                 $event->rules['site7-studio/sections'] = 'site7-studio/section-library/index';
                 $event->rules['site7-studio/sections/<type:section|card|template>/<handle:[a-z0-9\-]+>/image'] = 'site7-studio/section-library/image';
+                // An installed package: Update, Turn on / off (docs/64 §7)
+                $event->rules['site7-studio/sections/<type:section|card|template>/<handle:[a-z0-9\-]+>'] = 'site7-studio/section-library/package';
                 // Add / Update in library from an entry's Library box (docs/64), for the library team
                 $event->rules['site7-studio/library/add/<entryId:\d+>'] = 'site7-studio/library-publish/index';
                 $event->rules['site7-studio/library/preview-image/<entryId:\d+>'] = 'site7-studio/library-publish/preview-image';

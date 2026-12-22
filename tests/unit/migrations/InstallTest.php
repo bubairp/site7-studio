@@ -129,12 +129,17 @@ class InstallTest extends TestCase
         }
     }
 
-    /** The drop migration runs last, after every migration that created those tables. */
+    /** The drop migration runs after every older migration (those that created the tables); newer ones follow it. */
     public function testDropMigrationIsReplayedLast(): void
     {
         $migrations = Install::migrations();
+        $drop = array_search(m261222_120000_drop_old_package_system_tables::class, $migrations, true);
 
-        $this->assertSame(m261222_120000_drop_old_package_system_tables::class, end($migrations));
+        $this->assertNotFalse($drop);
+        foreach ($migrations as $i => $class) {
+            $older = strcmp($class, m261222_120000_drop_old_package_system_tables::class) < 0;
+            $this->assertSame($older, $i < $drop, "$class must run " . ($older ? 'before' : 'after') . ' the drop migration.');
+        }
         $this->assertNotContains(m261222_120000_drop_old_package_system_tables::class, Install::skippedMigrations());
     }
 

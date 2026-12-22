@@ -52,10 +52,12 @@ final class PackageInstaller
     }
 
     /**
+     * @param Entry|null $into Update (docs/64 §7): the installed entry gets the package's content in place of its
+     *                         own (same entry, so pages that use it show the new one; on/off is kept)
      * @return array{entry: Entry, todo: string[]}
      * @throws \RuntimeException when an element is missing or off, or the entry can't be saved
      */
-    public function install(string $dir): array
+    public function install(string $dir, ?Entry $into = null): array
     {
         $check = $this->check($dir);
         if ($check['missing']) {
@@ -79,15 +81,23 @@ final class PackageInstaller
         $section = Craft::$app->getEntries()->getSectionByHandle($sectionHandle)
             ?? throw new \RuntimeException("This site has no $sectionHandle section.");
         $type = $section->getEntryTypes()[0];
+        $handle = (string) ($manifest['handle'] ?? '');
 
-        $entry = new Entry();
-        $entry->sectionId = $section->id;
-        $entry->typeId = $type->id;
-        $entry->siteId = Craft::$app->getSites()->getPrimarySite()->id;
+        if ($into !== null) {
+            if ((int) $into->sectionId !== (int) $section->id || $into->getIsDraft() || $into->getIsRevision()) {
+                throw new \RuntimeException('That entry is not where this package installs.');
+            }
+            $entry = $into;
+            $type = $entry->getType();
+        } else {
+            $entry = new Entry();
+            $entry->sectionId = $section->id;
+            $entry->typeId = $type->id;
+            $entry->siteId = Craft::$app->getSites()->getPrimarySite()->id;
+        }
         $entry->title = (string) ($content['title'] ?? $manifest['title'] ?? $manifest['handle']);
         // The slug is the package handle: that is how the Library knows it is installed
-        $handle = (string) ($manifest['handle'] ?? '');
-        if (LibraryFolder::validHandle($handle)) {
+        if ($into === null && LibraryFolder::validHandle($handle)) {
             if (LibraryFolder::installed($kind, $handle)) {
                 throw new \RuntimeException("“{$entry->title}” is installed already.");
             }
@@ -96,7 +106,13 @@ final class PackageInstaller
         $values = $this->values($type, $content['fields'] ?? []);
         $values[LibraryFolder::ROW_FIELDS[$kind]] = $this->list($content['rows'] ?? []);
         $entry->setFieldValues($values);
-        if ($kind === 'template') {
+        if ($kind === 'template' && $into !== null) {
+            // An update keeps it on or off
+            $for = (string) ($content['fields']['templateFor'] ?? '');
+            if ($for !== '' && !Craft::$app->getEntries()->getSectionByHandle($for)) {
+                $this->todo[] = "This site has no “{$for}” section yet: the template waits for it.";
+            }
+        } elseif ($kind === 'template') {
             // Off until someone checks it: an Entry template that is on is used for every entry of its kind
             $entry->enabled = false;
             $for = (string) ($content['fields']['templateFor'] ?? '');
@@ -106,8 +122,20 @@ final class PackageInstaller
             $this->todo[] = 'It is installed switched off: check it, then switch it on.';
         }
 
-        if (!Craft::$app->getElements()->saveElement($entry)) {
-            throw new \RuntimeException('Couldn’t save the entry: ' . implode(' ', $entry->getFirstErrors()));
+        $transaction = Craft::$app->getDb()->beginTransaction();
+        try {
+            if (!Craft::$app->getElements()->saveElement($entry)) {
+                throw new \RuntimeException('Couldn’t save the entry: ' . implode(' ', $entry->getFirstErrors()));
+            }
+            // docs/64 §7: which package and version it is now, and how it looks now (to tell later changes)
+            if (LibraryFolder::validHandle($handle) && PackageVersion::valid((string) ($manifest['version'] ?? ''))) {
+                $saved = Entry::find()->id($entry->id)->status(null)->one() ?? $entry;
+                LibraryInstalls::record($saved, $kind, $handle, (string) $manifest['version'], (new PackageWriter())->fingerprint($saved));
+            }
+            $transaction->commit();
+        } catch (\Throwable $e) {
+            $transaction->rollBack();
+            throw $e instanceof \RuntimeException ? $e : new \RuntimeException($e->getMessage(), 0, $e);
         }
 
         if ($this->links) {
