@@ -86,15 +86,14 @@ class Settings extends Model
     }
 
     /**
-     * The package to fall back to when a user has no active subscription
-     * (referenced by src/console/controllers/PackageController.php's sync
-     * command). Never a hardcoded package - set per-install on the Commerce
-     * tab of Settings.
+     * Commerce setting kept so stored project config still validates (its
+     * old user, the package sync command, is gone).
      */
     public ?string $defaultPackage = null;
 
-    // --- General (defaults applied to newly-authored packages, pre-filling
-    // the New Package wizard - see PackageAuthoringService::createPackage()) ---
+    // --- Old package-authoring defaults. Nothing reads them any more and
+    // the Settings screen no longer shows them; kept only so settings
+    // already stored in project config still load. ---
 
     public ?string $defaultPackageAuthor = null;
 
@@ -103,16 +102,6 @@ class Settings extends Model
     public string $defaultPackageVersion = '1.0.0';
 
     /**
-     * The Category dropdown's options on the New Package wizard and the
-     * Publish wizard's Metadata step - an admin-managed list rather than
-     * free text, so Library's Category filter (which matches these values
-     * exactly) doesn't fragment on typos/casing ("media" vs "Media").
-     *
-     * Seeded from the Base Project's actual component set (accordion,
-     * blogET, productET, etc.) grouped by what they represent, not a
-     * generic placeholder list - see docs/PHASE-16-FEATURE-PACKAGE-ARCHITECTURE.md
-     * for that inventory.
-     *
      * @var string[]
      */
     public array $packageCategories = [

@@ -102,16 +102,5 @@ class CpSubscriber implements EventSubscriberInterface
         ] as $handle => $label) {
             $event->registry->registerPermission('Site7 Studio', $handle, ['label' => $label]);
         }
-
-        // Package Publishing Platform permissions.
-        foreach ([
-            'publishPackages' => 'Publish Packages',
-            'manageRepositories' => 'Manage Repositories',
-            'manageVersions' => 'Manage Versions',
-            'viewPublishHistory' => 'View Publish History',
-            'managePackageMetadata' => 'Manage Package Metadata',
-        ] as $handle => $label) {
-            $event->registry->registerPermission('Site7 Studio', $handle, ['label' => $label]);
-        }
     }
 }

@@ -16,8 +16,8 @@ interface VersionManagerInterface
 {
     /**
      * Bumps $handle's manifest version per $bumpType ('patch'|'minor'|'major'),
-     * writes it back to manifest.json (via PackageAuthoringService, same as
-     * any other metadata edit), and records a PackageVersionRecord with
+     * writes it back to manifest.json and the package record, and records a
+     * PackageVersionRecord with
      * $releaseNotes. Dispatches VersionCreatedEvent.
      */
     public function createVersion(string $handle, string $bumpType, ?string $releaseNotes = null): PackageVersionRecord;

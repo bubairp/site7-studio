@@ -4,12 +4,11 @@ namespace site7\studio\interfaces;
 
 /**
  * Package signing. Ed25519PackageSigner is the registered implementation
- * (see docs/47_PACKAGE_SIGNING.md); NullPackageSigner is the old no-op,
- * kept unregistered.
+ * (see docs/47_PACKAGE_SIGNING.md).
  */
 interface PackageSignerInterface
 {
-    /** Whether this signer can actually produce/verify signatures (NullPackageSigner always returns false). */
+    /** Whether this signer can actually produce/verify signatures. */
     public function isEnabled(): bool;
 
     /**
@@ -19,10 +18,7 @@ interface PackageSignerInterface
     public function sign(string $s7pkgPath): ?string;
 
     /**
-     * Verifies a package's signature. NullPackageSigner always returns true
-     * (nothing to verify when nothing was ever signed) rather than false, so
-     * that turning signing on later doesn't retroactively fail every
-     * already-published, unsigned package.
+     * Verifies a package's signature.
      */
     public function verify(string $s7pkgPath, ?string $signature): bool;
 }

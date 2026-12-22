@@ -9,16 +9,25 @@ use craft\helpers\Json;
 
 /**
  * The section library on this site (Site7 Engine docs/28 §4–5): a folder laid out like the site7-library repo,
- * sections/<handle>/ and cards/<handle>/, each with manifest.json, content.json and images/.
+ * sections/<handle>/, cards/<handle>/ and templates/<handle>/ (Entry templates), each with manifest.json,
+ * content.json and images/.
  *
  * Where it is: the SITE7_SECTION_LIBRARY env var, else storage/site7-library. On a client site deploy fills it
  * (from Commerce24); on a developer's machine it is a copy of the repo.
  */
 final class LibraryFolder
 {
-    public const TYPES = ['section' => 'sections', 'card' => 'cards'];
+    public const TYPES = ['section' => 'sections', 'card' => 'cards', 'template' => 'templates'];
     /** Where an installed package lives: section handle by package type. */
-    public const INSTALL_SECTIONS = ['section' => 'builderSaved', 'card' => 'customCards'];
+    public const INSTALL_SECTIONS = ['section' => 'builderSaved', 'card' => 'customCards', 'template' => 'entryTemplates'];
+    /** The Matrix field that holds an installed package's rows (Containers), by package type. */
+    public const ROW_FIELDS = ['section' => 'builderSavedRow', 'card' => 'builderSavedRow', 'template' => 'templateRows'];
+
+    /** A package type from a request value; anything else is a section. */
+    public static function type(mixed $value): string
+    {
+        return is_string($value) && isset(self::TYPES[$value]) ? $value : 'section';
+    }
 
     /** @var array<string, array>|null */
     private static ?array $cache = null;

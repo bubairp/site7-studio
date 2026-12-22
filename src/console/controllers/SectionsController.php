@@ -12,7 +12,7 @@ use yii\console\ExitCode;
 use yii\helpers\Console;
 
 /**
- * Library sections and cards (Site7 Engine docs/28 §4): export them as packages, install packages.
+ * Library sections, cards and Entry templates (Site7 Engine docs/28 §4): export them as packages, install packages.
  *
  *   php craft site7-studio/sections/export <entryId> <handle> [--out=…]
  *   php craft site7-studio/sections/export-page <pageId> [--out=…]   every section (Container) on a page
@@ -28,7 +28,7 @@ class SectionsController extends Controller
         return array_merge(parent::options($actionID), str_starts_with($actionID, 'export') ? ['out'] : []);
     }
 
-    /** Exports a Saved Section, a Custom Card or one Container as a package. */
+    /** Exports a Saved Section, a Custom Card, an Entry template or one Container as a package. */
     public function actionExport(int $entryId, string $handle): int
     {
         $entry = Entry::find()->id($entryId)->status(null)->drafts(null)->one();
@@ -86,7 +86,7 @@ class SectionsController extends Controller
         return ExitCode::OK;
     }
 
-    /** Installs a package folder as a new Saved Section or Custom Card. */
+    /** Installs a package folder as a new Saved Section, Custom Card or Entry template (switched off). */
     public function actionInstall(string $folder): int
     {
         try {

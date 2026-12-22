@@ -27,6 +27,21 @@
     {% endif %}
 {% endmacro %}
 
+{% macro sync(row, canChange) %}
+    {% if row.sync == 'changed' %}
+        {% if canChange %}
+            <button type="button" class="btn small formsubmit" data-action="site7-studio/elements/apply" data-param="handle" data-value="{{ row.handle }}"
+                title="{{ row.changes|join(', ') }}">{{ 'Update'|t('site7-studio') }}</button>
+        {% else %}
+            <span class="light" title="{{ row.changes|join(', ') }}">{{ 'Changed in the Theme'|t('site7-studio') }}</span>
+        {% endif %}
+    {% elseif row.sync == 'same' %}
+        <span class="light">{{ 'Up to date'|t('site7-studio') }}</span>
+    {% else %}
+        <span class="light">{{ 'Not in the Theme'|t('site7-studio') }}</span>
+    {% endif %}
+{% endmacro %}
+
 {% import _self as el %}
 
 {% block actionButton %}
@@ -45,6 +60,40 @@
         {{ "Every element the page builder has. Switch an optional one off and it is no longer offered when adding (here in the control panel, in Page Studio and to Agent 7). Pages that already have it keep it, and it stays editable there."|t('site7-studio') }}
     </p>
 
+    {% if theme %}
+        <p class="light">{{ 'Compared with the Theme {name} {version}: Add brings an element the Theme has and this site doesn’t, Update brings the Theme’s version of a changed one. Only that element changes.'|t('site7-studio', theme) }}</p>
+    {% endif %}
+
+    {% if fresh %}
+        <h2>{{ 'New in the Theme'|t('site7-studio') }}</h2>
+        <table class="data fullwidth">
+            <thead>
+                <tr>
+                    <th scope="col">{{ 'Element'|t('site7-studio') }}</th>
+                    <th scope="col" class="thin"></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in fresh %}
+                    <tr>
+                        <th scope="row">{{ el.name(row) }}</th>
+                        <td class="thin nowrap">
+                            {% if row.status == 'conflict' %}
+                                <span class="error">{{ 'This site has another entry type with this handle'|t('site7-studio') }}</span>
+                            {% elseif canChange %}
+                                <button type="button" class="btn small formsubmit" data-action="site7-studio/elements/apply" data-param="handle" data-value="{{ row.handle }}">{{ 'Add'|t('site7-studio') }}</button>
+                            {% else %}
+                                <span class="light">{{ 'Add it where admin changes are allowed'|t('site7-studio') }}</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <hr>
+    {% endif %}
+
     <h2>{{ 'System'|t('site7-studio') }}</h2>
     <p class="light">{{ 'Every page, list page, form and single-entry template relies on these, so they are always on.'|t('site7-studio') }}</p>
     <table class="data fullwidth">
@@ -52,6 +101,7 @@
             <tr>
                 <th scope="col">{{ 'Element'|t('site7-studio') }}</th>
                 <th scope="col">{{ 'In use'|t('site7-studio') }}</th>
+                {% if theme %}<th scope="col" class="thin">{{ 'Theme'|t('site7-studio') }}</th>{% endif %}
                 <th scope="col" class="thin"></th>
             </tr>
         </thead>
@@ -60,6 +110,7 @@
                 <tr>
                     <th scope="row">{{ el.name(row) }}</th>
                     <td>{{ el.used(row) }}</td>
+                    {% if theme %}<td class="thin nowrap">{{ el.sync(row, canChange) }}</td>{% endif %}
                     <td class="thin nowrap light">{{ 'Always on'|t('site7-studio') }}</td>
                 </tr>
             {% endfor %}
@@ -77,6 +128,7 @@
             <tr>
                 <th scope="col">{{ 'Element'|t('site7-studio') }}</th>
                 <th scope="col">{{ 'In use'|t('site7-studio') }}</th>
+                {% if theme %}<th scope="col" class="thin">{{ 'Theme'|t('site7-studio') }}</th>{% endif %}
                 <th scope="col" class="thin">{{ 'On'|t('site7-studio') }}</th>
             </tr>
         </thead>
@@ -85,6 +137,7 @@
                 <tr>
                     <th scope="row">{{ el.name(row) }}</th>
                     <td>{{ el.used(row) }}</td>
+                    {% if theme %}<td class="thin nowrap">{{ el.sync(row, canChange) }}</td>{% endif %}
                     <td class="thin">
                         {{ forms.lightswitch({
                             name: 'elements[' ~ row.handle ~ ']',

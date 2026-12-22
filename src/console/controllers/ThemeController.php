@@ -44,7 +44,7 @@ class ThemeController extends Controller
         $this->stdout("Built {$result['path']}\n", Console::FG_GREEN);
         $this->stdout("Craft {$meta['craftVersion']}, " . count($meta['plugins']) . " plugins\n");
         $this->stdout('Structure: ' . json_encode($meta['structure']) . "\n");
-        $this->stdout("Page builder '{$meta['pageBuilderField']}' without its {$meta['pageBuilderBlocks']} blocks (they're Section packages)\n");
+        $this->stdout("Page builder '{$meta['pageBuilderField']}' with its {$meta['pageBuilderBlocks']} block type(s) and their elements\n");
         $this->stdout('Settings content: ' . implode(', ', $meta['settingsSections']) . ' - ' . json_encode($meta['content']['counts'] ?? []) . "\n");
         if ($meta['optionalSections']) {
             $this->stdout('Optional sections (installed with the pages that need them): ' . implode(', ', $meta['optionalSections']) . "\n");

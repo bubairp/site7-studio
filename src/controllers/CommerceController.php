@@ -81,7 +81,7 @@ class CommerceController extends Controller
                 $data['freeHandles'] = $plugin->commercePackages->getFreePackages();
                 $data['premiumHandles'] = $plugin->commercePackages->getPremiumPackages();
                 $data['pendingDeletions'] = $plugin->commercePackages->getPendingDeletions();
-                // A Theme or Starter Kit is never removed for a plan change.
+                // The Theme is never removed for a plan change.
                 $data['setsUpTheSite'] = array_values(array_filter(array_keys($data['pendingDeletions']), fn($handle) => $plugin->packageManager->setsUpTheSite($handle)));
 
                 $allPlans = $plugin->plan->getAllPlans();
@@ -96,6 +96,10 @@ class CommerceController extends Controller
                     $catalogHandles = array_merge($catalogHandles, $planInfo->includedPackages);
                 }
                 $candidateHandles = array_unique($catalogHandles);
+                // Only the Theme and designs are Library packages: handles of
+                // other types a plan still names (the old blocks, pages, kits) aren't offered.
+                $catalog = (new \site7\studio\services\library\LibraryDistribution())->catalog();
+                $candidateHandles = array_filter($candidateHandles, fn($handle) => in_array($catalog[$handle]['type'] ?? null, ['theme', 'design'], true));
                 $notInstalled = array_diff($candidateHandles, $installedHandles);
 
                 // Split by PackageService::isEntitled() - the same check
@@ -105,11 +109,11 @@ class CommerceController extends Controller
                 $data['availableToInstall'] = [];
                 $data['lockedHandles'] = [];
                 $data['lockedPlanNames'] = [];
-                // A Theme or Starter Kit sets up the whole site: the Install
-                // screen installs it, not this tab's per-package Install.
+                // The Theme sets up the whole site: theme/install installs it,
+                // not this tab's per-package Install.
                 $data['siteSetupHandles'] = array_keys(array_filter(
-                    (new \site7\studio\services\library\LibraryDistribution())->catalog(),
-                    fn($entry) => in_array($entry['type'] ?? null, ['theme', 'starter-kit'], true) && empty($entry['metadata']['library']['pack'])
+                    $catalog,
+                    fn($entry) => ($entry['type'] ?? null) === 'theme'
                 ));
                 foreach ($notInstalled as $handle) {
                     if ($plugin->commercePackages->isEntitled($handle)) {
@@ -373,9 +377,8 @@ class CommerceController extends Controller
     /**
      * Permanently removes a package that a plan downgrade disabled and whose
      * grace period has passed. This is the only place that ever calls
-     * PackageService::deletePendingPackage() - never automatic - and it's
-     * gated behind the same in-use safety check every other package
-     * deletion in this plugin uses (see PackageActionController::actionDelete()).
+     * PackageService::deletePendingPackage() - never automatic. It removes
+     * the package from the Library; what it installed on the site stays.
      */
     public function actionRemovePendingPackage()
     {
@@ -383,12 +386,6 @@ class CommerceController extends Controller
         $this->requirePermission('managePackages');
 
         $handle = (string)Craft::$app->getRequest()->getRequiredBodyParam('handle');
-
-        $usage = Site7Studio::getInstance()->packageUsage->getUsage($handle);
-        if (!empty($usage)) {
-            Craft::$app->getSession()->setError("Cannot remove '{$handle}'. It is currently in use by " . count($usage) . ' entries.');
-            return $this->redirect('site7-studio/commerce?tab=packages');
-        }
 
         try {
             Site7Studio::getInstance()->commercePackages->deletePendingPackage($handle);
@@ -449,9 +446,9 @@ class CommerceController extends Controller
             Craft::$app->getSession()->setError(
                 'Your plan no longer includes: ' . implode(', ', $planResult['disabledHandles'])
                 . ($one ? '. It’s been disabled until you upgrade again.' : '. They’ve been disabled until you upgrade again.')
-                . ' Blocks and pages may be removed after '
+                . ' Designs may be removed after '
                 . \site7\studio\services\commerce\PackageService::GRACE_PERIOD_DAYS
-                . ' days; a Starter Kit or Theme stays, without updates.'
+                . ' days; the Theme stays, without updates.'
             );
         }
         if (!empty($planResult['reEnabledHandles'])) {

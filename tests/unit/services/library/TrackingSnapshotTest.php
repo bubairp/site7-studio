@@ -60,23 +60,4 @@ class TrackingSnapshotTest extends Unit
             $this->assertTrue(isset(TrackingSnapshot::TABLES[$table]) || in_array($table, TrackingSnapshot::EXCLUDED_TABLES, true), "{$table} is neither snapshotted nor excluded");
         }
     }
-
-    public function testASectionWhoseBlockIsGoneIsAvailableAgain(): void
-    {
-        $this->assertSame('available', TrackingSnapshot::checkedSectionStatus('enabled', 1, 0, true));
-        $this->assertSame('available', TrackingSnapshot::checkedSectionStatus('installed', 2, 0, null));
-    }
-
-    public function testAnEnabledSectionOffThePageBuilderIsInstalled(): void
-    {
-        $this->assertSame('installed', TrackingSnapshot::checkedSectionStatus('enabled', 1, 1, false));
-        $this->assertSame('enabled', TrackingSnapshot::checkedSectionStatus('enabled', 1, 1, true));
-        $this->assertSame('enabled', TrackingSnapshot::checkedSectionStatus('enabled', 1, 1, null));
-        $this->assertSame('disabled', TrackingSnapshot::checkedSectionStatus('disabled', 1, 1, false));
-    }
-
-    public function testStatusesOffTheSiteAreLeftAlone(): void
-    {
-        $this->assertSame('available', TrackingSnapshot::checkedSectionStatus('available', 1, 0, false));
-    }
 }

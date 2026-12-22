@@ -41,7 +41,20 @@
     <div id="general" class="site7-settings-section">
         {% if not allowAdminChanges %}{{ readOnlyPane() }}{% endif %}
         <h2>{{ "Page Builder"|t('site7-studio') }}</h2>
-        <p class="light">{{ "The Matrix field Site7 Sections are added to and the Content Browser opens on. Installing a Starter Kit sets it to the kit's own page builder, so change it only on a site that authors packages or has its own page builder."|t('site7-studio') }}</p>
+        <p class="light">{{ "The Matrix field pages are built in. Installing the Theme sets it to the Theme's page builder; only the site the Theme is built on can change it."|t('site7-studio') }}</p>
+        {% if not authorSite %}
+            <div class="field">
+                <div class="heading"><label>{{ "Page Builder Field"|t('site7-studio') }}</label></div>
+                <div class="input ltr">
+                    {% if pageBuilderField %}
+                        {{ pageBuilderField.name }} <span class="light code">{{ pageBuilderField.handle }}</span>
+                    {% else %}
+                        <span class="light">{{ "None yet: installing the Theme sets it."|t('site7-studio') }}</span>
+                    {% endif %}
+                </div>
+                <p class="light">{{ "Set by the Theme."|t('site7-studio') }}</p>
+            </div>
+        {% else %}
         <form method="post" accept-charset="UTF-8" style="margin-bottom: 32px;">
             {{ csrfInput() }}
             {{ redirectInput('site7-studio/settings') }}
@@ -64,48 +77,7 @@
                 <button type="submit" class="btn submit">{{ "Save"|t('site7-studio') }}</button>
             {% endif %}
         </form>
-        <hr>
-
-        <h2>{{ "General"|t('site7-studio') }}</h2>
-        <p class="light">{{ "Defaults applied when authoring a new package. These only pre-fill the New Package wizard - they can always be overridden per package."|t('site7-studio') }}</p>
-        <hr>
-
-        <form method="post" accept-charset="UTF-8">
-            {{ csrfInput() }}
-            {{ redirectInput('site7-studio/settings') }}
-            <input type="hidden" name="action" value="site7-studio/settings/save">
-
-            <div class="field" style="margin-bottom: 16px;">
-                <div class="heading"><label for="site7set-pkg-author">{{ "Default Package Author"|t('site7-studio') }}</label></div>
-                <div class="input ltr"><input id="site7set-pkg-author" class="text fullwidth{{ 'defaultPackageAuthor' not in editableKeys ? ' disabled' }}" type="text" name="settings[defaultPackageAuthor]" value="{{ settings.defaultPackageAuthor }}" autocomplete="off" {{ 'defaultPackageAuthor' not in editableKeys ? 'disabled' }}></div>
-                {{ lockNote('defaultPackageAuthor', overriddenKeys) }}
-            </div>
-
-            <div class="field" style="margin-bottom: 16px;">
-                <div class="heading"><label for="site7set-pkg-license">{{ "Default Package License"|t('site7-studio') }}</label></div>
-                <div class="input ltr"><input id="site7set-pkg-license" class="text fullwidth code{{ 'defaultPackageLicense' not in editableKeys ? ' disabled' }}" type="text" name="settings[defaultPackageLicense]" value="{{ settings.defaultPackageLicense }}" autocomplete="off" {{ 'defaultPackageLicense' not in editableKeys ? 'disabled' }}></div>
-                {{ lockNote('defaultPackageLicense', overriddenKeys) }}
-            </div>
-
-            <div class="field" style="margin-bottom: 16px;">
-                <div class="heading"><label for="site7set-pkg-version">{{ "Default Package Version"|t('site7-studio') }}</label></div>
-                <div class="input ltr"><input id="site7set-pkg-version" class="text fullwidth code{{ 'defaultPackageVersion' not in editableKeys ? ' disabled' }}" type="text" name="settings[defaultPackageVersion]" value="{{ settings.defaultPackageVersion }}" autocomplete="off" {{ 'defaultPackageVersion' not in editableKeys ? 'disabled' }}></div>
-                {{ lockNote('defaultPackageVersion', overriddenKeys) }}
-            </div>
-
-            <div class="field" style="margin-bottom: 16px;">
-                <div class="heading">
-                    <label for="site7set-pkg-categories">{{ "Package Categories"|t('site7-studio') }}</label>
-                    <div class="instructions"><p>{{ "One per line. Populates the Category dropdown on the New Package wizard and the Publish wizard's Metadata step."|t('site7-studio') }}</p></div>
-                </div>
-                <div class="input ltr"><textarea id="site7set-pkg-categories" class="text fullwidth code{{ 'packageCategories' not in editableKeys ? ' disabled' }}" name="settings[packageCategories]" rows="5" {{ 'packageCategories' not in editableKeys ? 'disabled' }}>{{ settings.packageCategories|join("\n") }}</textarea></div>
-                {{ lockNote('packageCategories', overriddenKeys) }}
-            </div>
-
-            {% if ['defaultPackageAuthor', 'defaultPackageLicense', 'defaultPackageVersion', 'packageCategories']|filter(k => k in editableKeys) is not empty %}
-                <button type="submit" class="btn submit">{{ "Save"|t('site7-studio') }}</button>
-            {% endif %}
-        </form>
+        {% endif %}
     </div>
 
     <div id="commerce" class="site7-settings-section hidden">
@@ -238,7 +210,7 @@
         <div class="pane padded">
             <p>{{ "Uninstalling the plugin (Settings → Plugins) keeps your website: sections, fields, blocks, the page builder, entries, assets and templates stay as they are."|t('site7-studio') }}</p>
             <p>{{ "It removes the plugin's own tables - which packages are installed, their versions and file checksums, import links and sync history. Just before that, Site7 Studio saves them to {path}, and restores them automatically when you install the plugin again, so Library updates keep working and packages aren't installed twice."|t('site7-studio', { path: system.uninstallSnapshot.path }) }}</p>
-            <p>{{ "Licences and entitlements are not saved: they come back from Commerce24 once the plugin is connected again. Without a snapshot, run php craft site7-studio/library/reconcile to match the Library to the blocks already on the site."|t('site7-studio') }}</p>
+            <p>{{ "Licences and entitlements are not saved: they come back from Commerce24 once the plugin is connected again. Without a snapshot, run php craft site7-studio/library/reconcile to match the Library to what is already on the site."|t('site7-studio') }}</p>
             {% if system.uninstallSnapshot.pendingDate %}
                 <p class="warning with-icon">{{ "A snapshot from {date} is waiting to be restored."|t('site7-studio', { date: system.uninstallSnapshot.pendingDate }) }}</p>
             {% elseif system.uninstallSnapshot.lastRestored %}

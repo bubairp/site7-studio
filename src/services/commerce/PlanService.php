@@ -119,8 +119,8 @@ class PlanService extends Component
      * (see PackageService::syncEntitlements()) every time this is called, not
      * only when the plan handle itself just changed. A package can become
      * disallowed without the plan handle changing again afterward - e.g. it
-     * was re-enabled from Library after an earlier downgrade already
-     * reconciled once, and PackageActionController::canInstallOrEnable() only
+     * was re-enabled after an earlier downgrade already
+     * reconciled once, and the install checks only
      * blocks that going forward, not anything already enabled before that
      * check existed (or through any other path that bypasses it). Running
      * this unconditionally is what actually catches that drift; $changed is

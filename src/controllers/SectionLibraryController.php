@@ -11,8 +11,8 @@ use yii\web\NotFoundHttpException;
 use yii\web\Response;
 
 /**
- * Library → Sections / Cards (Site7 Engine docs/28 §7): the packages of the section library, each with
- * Install, or a link to the Saved Section / Custom Card it was installed as.
+ * Library → Sections / Cards / Templates (Site7 Engine docs/28 §7): the packages of the section library, each with
+ * Install, or a link to the Saved Section / Custom Card / Entry template it was installed as.
  */
 class SectionLibraryController extends Controller
 {
@@ -20,7 +20,7 @@ class SectionLibraryController extends Controller
     {
         $this->view->registerAssetBundle(\site7\studio\assetbundles\LibraryBundle::class);
         $request = Craft::$app->getRequest();
-        $type = $request->getQueryParam('type') === 'card' ? 'card' : 'section';
+        $type = LibraryFolder::type($request->getQueryParam('type'));
         $q = trim((string) $request->getQueryParam('q', ''));
 
         $installed = LibraryFolder::installedAll($type);
@@ -42,6 +42,7 @@ class SectionLibraryController extends Controller
                 'off' => array_values(array_intersect($m['elements'] ?? [], $off)),
                 'hasImage' => !empty($m['images']),
                 'entry' => $installed[$package['handle']] ?? null,
+                'for' => $type === 'template' ? (string) ($this->templateFor($package['dir']) ?? '') : '',
             ];
         }
 
@@ -59,7 +60,7 @@ class SectionLibraryController extends Controller
         $this->requirePostRequest();
         $this->requirePermission('managePackages');
         $request = Craft::$app->getRequest();
-        $type = $request->getRequiredBodyParam('type') === 'card' ? 'card' : 'section';
+        $type = LibraryFolder::type($request->getRequiredBodyParam('type'));
         $package = LibraryFolder::find($type, (string) $request->getRequiredBodyParam('handle'))
             ?? throw new NotFoundHttpException('No such package.');
 
@@ -153,10 +154,23 @@ class SectionLibraryController extends Controller
         return $this->asJson(['elements' => $elements, 'savedId' => (int) $entry->id, 'title' => (string) $entry->title, 'todo' => $todo]);
     }
 
+    /** An Entry template package's "Template for" section handle. */
+    private function templateFor(string $dir): ?string
+    {
+        try {
+            $content = \craft\helpers\Json::decode((string) @file_get_contents($dir . '/content.json'));
+        } catch (\Throwable) {
+            return null;
+        }
+        $for = $content['fields']['templateFor'] ?? null;
+
+        return is_string($for) ? $for : null;
+    }
+
     /** The package's first picture, as its thumbnail. */
     public function actionImage(string $type, string $handle): Response
     {
-        $package = LibraryFolder::find($type === 'card' ? 'card' : 'section', $handle) ?? throw new NotFoundHttpException();
+        $package = LibraryFolder::find(LibraryFolder::type($type), $handle) ?? throw new NotFoundHttpException();
         $file = (string) ($package['manifest']['images'][0]['file'] ?? '');
         $path = realpath($package['dir'] . '/' . $file);
         if ($file === '' || !$path || !str_starts_with($path, realpath($package['dir']) . DIRECTORY_SEPARATOR) || !is_file($path)) {

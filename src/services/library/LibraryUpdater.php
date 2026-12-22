@@ -8,15 +8,12 @@ use craft\helpers\FileHelper;
 use craft\helpers\ProjectConfig as ProjectConfigHelper;
 use site7\studio\records\PackageRecord;
 use site7\studio\repositories\marketplace\Commerce24MarketplaceRepository;
-use site7\studio\services\import\SectionSchemaService;
 use site7\studio\services\PackageImportService;
 use site7\studio\services\sitekit\SiteKitContent;
-use site7\studio\services\starterkit\KitBuilder;
 use site7\studio\services\support\PackageArchiveHelper;
 use site7\studio\services\support\StudioVersion;
 use site7\studio\services\support\ThemeVersion;
 use site7\studio\services\synchronization\PackageUpdatePlanner;
-use site7\studio\services\template\TemplateBuilder;
 use site7\studio\services\theme\ThemeUpdater;
 use site7\studio\Site7Studio;
 
@@ -34,14 +31,14 @@ use site7\studio\Site7Studio;
  *                                         here (content to the trash);
  *                                         structure: kept
  *
- * Section, Template, Theme (ThemeUpdater) and Library Starter Kit packages.
+ * Theme (ThemeUpdater) and design (DesignUpdater) packages.
  */
 class LibraryUpdater extends Component
 {
-    /** Update order: structure and code first, pages next, the kit's own content last. */
-    public const TYPE_ORDER = ['theme' => 0, 'design' => 1, 'section' => 2, 'template' => 3, 'starter-kit' => 4];
+    /** Update order: the Theme first, then the designs built on it. */
+    public const TYPE_ORDER = ['theme' => 0, 'design' => 1];
 
-    public const AUTHOR_SITE_NOTE = 'This is the author site: its blocks and pages come from its own templates and reach servers by deploy, so Library updates don\'t apply here.';
+    public const AUTHOR_SITE_NOTE = 'This is the author site: its Theme and designs come from its own files and reach servers by deploy, so Library updates don\'t apply here.';
 
     /**
      * The authorSite setting (config/site7-studio.php). $settings: for tests.
@@ -105,10 +102,6 @@ class LibraryUpdater extends Component
                 $updates[array_key_last($updates)]['supported'] = false;
                 $updates[array_key_last($updates)]['needsTheme'] = ThemeVersion::refusal($entry['name'] ?? $record->handle, $minimumTheme, $themeAfter);
             }
-            // A page's new version can need blocks this site doesn't have yet (docs/43 #53).
-            $blocks = $record->type === 'template' ? $this->missingBlocks((array)($entry['requires']['sections'] ?? []), $catalog) : ['install' => [], 'needsPlan' => []];
-            $updates[array_key_last($updates)]['alsoInstalls'] = array_map(fn($handle) => $catalog[$handle]['name'] ?? $handle, $blocks['install']);
-            $updates[array_key_last($updates)]['needsPlan'] = array_map(fn($handle) => $catalog[$handle]['name'] ?? $handle, $blocks['needsPlan']);
         }
         usort($updates, fn($a, $b) => [self::TYPE_ORDER[$a['type']] ?? 9, $a['handle']] <=> [self::TYPE_ORDER[$b['type']] ?? 9, $b['handle']]);
 
@@ -177,8 +170,8 @@ class LibraryUpdater extends Component
         $log('Backup: ' . $dbBackup);
 
         foreach ($updates as $handle => $update) {
-            // Blocks, pages and kits are built on the Theme: after a failed
-            // Theme update they're not attempted (docs/43 #52).
+            // Designs are built on the Theme: after a failed Theme update
+            // they're not attempted (docs/43 #52).
             if ($result['themeFailed'] ?? false) {
                 $result['skipped'][] = $handle;
                 $log("NOT ATTEMPTED {$handle}: the Theme update failed");
@@ -202,10 +195,6 @@ class LibraryUpdater extends Component
                 foreach (self::reportLines($report) as $line) {
                     $log($line);
                 }
-            } catch (UpdateSkippedException $e) {
-                // Not applied, on purpose: the installed version stays (updatePackage() put its Library copy back).
-                $result['skipped'][] = $handle;
-                $log("SKIPPED {$handle}: {$e->getMessage()}");
             } catch (\Throwable $e) {
                 $message = $e->getMessage();
                 if ($update['type'] === 'theme') {
@@ -333,10 +322,7 @@ class LibraryUpdater extends Component
             }
 
             return match ($update['type']) {
-                'section' => $this->applySection($record, $baseline, $dir),
-                'template' => $this->applyTemplate($baseline, $dir, $log),
                 'theme' => (new ThemeUpdater())->updateTheme($record, $baseline, $dir, $log),
-                'starter-kit' => $this->applyKit($record, $baseline, $dir, $log),
                 'design' => (new \site7\studio\services\design\DesignUpdater())->apply($record, $baseline, $dir, $log),
             };
         } catch (\Throwable $e) {
@@ -352,42 +338,6 @@ class LibraryUpdater extends Component
     public static function baselineDir(string $handle, string $version): string
     {
         return Craft::getAlias('@storage') . "/site7-studio/library-baselines/{$handle}/{$version}";
-    }
-
-    // ------------------------------------------------------------- sections
-
-    private function applySection(PackageRecord $record, string $baseline, string $dir): array
-    {
-        $old = json_decode((string)file_get_contents("{$baseline}/" . SectionSchemaService::FILE), true) ?: [];
-        $new = json_decode((string)file_get_contents("{$dir}/" . SectionSchemaService::FILE), true) ?: [];
-        $oldItems = [];
-        foreach ($old['items'] ?? [] as $item) {
-            $oldItems["{$item['kind']}.{$item['uid']}"] = $item['config'];
-        }
-        $newItems = [];
-        foreach ($new['items'] ?? [] as $item) {
-            $newItems[] = ['path' => "{$item['kind']}.{$item['uid']}", 'label' => "{$item['kind']} {$item['handle']}", 'config' => $item['config']];
-        }
-        $report = $this->applyItems($oldItems, $newItems, $record);
-
-        // The block template and the manifest's owned files, file by file
-        // (PackageFileUpdater: kept when edited here, never recreated when
-        // deleted here, removed upstream only when unchanged).
-        $root = dirname(rtrim(Craft::$app->getPath()->getSiteTemplatesPath(), '/'));
-        $files = (new PackageFileUpdater($root, new InstalledFileBaselineStore()))
-            ->apply($record->id, $record->handle, (string)$record->version, $baseline, $dir);
-        foreach (['updated', 'added', 'kept', 'removed', 'deletedHere', 'notes'] as $key) {
-            $report[$key] = array_merge($report[$key] ?? [], $files[$key]);
-        }
-        $report['unchanged'] += $files['unchanged'];
-        foreach ($files['templates'] as $template) {
-            // The new version's Tailwind classes (docs/59); never runs npm.
-            if (($styles = \site7\studio\services\theme\TailwindSafelist::afterBlockInstalled($record->name, $template)) !== null) {
-                $report['notes'][] = $styles;
-            }
-        }
-
-        return $report;
     }
 
     /**
@@ -444,142 +394,6 @@ class LibraryUpdater extends Component
     // ---------------------------------------------------------------- content
 
     /**
-     * A page: first the blocks its new version needs that aren't installed
-     * here (downloaded and installed, like applyKit() does for pages), then
-     * its content through the rule. A block the site's plan doesn't include
-     * skips the whole page update, so the page stays complete (docs/43 #53).
-     */
-    private function applyTemplate(string $baseline, string $dir, callable $log): array
-    {
-        $report = self::emptyReport();
-        $manifest = json_decode((string)file_get_contents("{$dir}/manifest.json"), true) ?: [];
-        $needed = (array)($manifest['requires']['sections'] ?? []);
-        if ($this->missingBlocks($needed, null)['install']) {
-            $catalog = (new LibraryDistribution())->catalog();
-            $blocks = $this->missingBlocks($needed, $catalog);
-            if ($blocks['needsPlan']) {
-                $names = implode(', ', array_map(fn($handle) => $catalog[$handle]['name'] ?? $handle, $blocks['needsPlan']));
-                throw new UpdateSkippedException("the new version uses {$names}, which this site's plan doesn't include. The page keeps its current version; it updates once the plan includes " . (count($blocks['needsPlan']) > 1 ? 'them' : 'it') . '.');
-            }
-            $download = [];
-            foreach ($blocks['install'] as $handle) {
-                $download = array_merge($download, LibraryDistribution::closure($handle, $catalog)['handles']);
-            }
-            if ($errors = (new LibraryDistribution())->download(array_unique($download), $log)) {
-                throw new \Exception(implode(' ', $errors));
-            }
-            $packageManager = Site7Studio::getInstance()->packageManager;
-            foreach ($blocks['install'] as $handle) {
-                if (!$packageManager->installPackage($handle) || !$packageManager->enablePackage($handle)) {
-                    throw new \Exception("The block '{$handle}' the new version needs could not be installed: " . implode(' ', $packageManager->getLastInstallWarnings()));
-                }
-                $report['added'][] = "block {$handle}";
-                $log("Installed block {$handle}, which the new version uses");
-            }
-        }
-
-        $meta = json_decode((string)file_get_contents("{$dir}/" . TemplateBuilder::META_FILE), true) ?: [];
-        $pageId = (int)(new \craft\db\Query())->select(['id'])->from('{{%elements}}')->where(['uid' => $meta['entryUid'] ?? ''])->scalar();
-
-        return self::mergeReports($report, $this->applyContent($baseline, $dir, $pageId ? ['entryIds' => [$pageId]] : null));
-    }
-
-    /**
-     * Of these block (Section) packages, the ones not installed here, split
-     * into those this site can install and those its plan doesn't include
-     * (Commerce24's `entitled`). Without a catalog every missing block counts
-     * as installable - a cheap "anything missing?" check.
-     *
-     * @param string[] $sectionHandles
-     * @return array{install: string[], needsPlan: string[]}
-     */
-    private function missingBlocks(array $sectionHandles, ?array $catalog): array
-    {
-        $packageManager = Site7Studio::getInstance()->packageManager;
-        $result = ['install' => [], 'needsPlan' => []];
-        foreach (array_unique($sectionHandles) as $handle) {
-            if (in_array($packageManager->getPackageByHandle($handle)?->status, ['installed', 'enabled'], true)) {
-                continue;
-            }
-            $entitled = $catalog === null || (isset($catalog[$handle]) && ($catalog[$handle]['entitled'] ?? true));
-            $result[$entitled ? 'install' : 'needsPlan'][] = $handle;
-        }
-
-        return $result;
-    }
-
-    /**
-     * The kit: Templates it now requires that aren't here yet (downloaded
-     * and installed with their blocks), then its own content - menus,
-     * sitemap rows, demo entries - through the rule.
-     */
-    private function applyKit(PackageRecord $record, string $baseline, string $dir, callable $log): array
-    {
-        $report = self::emptyReport();
-        $packageManager = Site7Studio::getInstance()->packageManager;
-        $manifest = json_decode((string)file_get_contents("{$dir}/manifest.json"), true) ?: [];
-        // Sections the new version needs that aren't here yet (docs/49 §2c).
-        if ($added = (new \site7\studio\services\theme\ThemeInstaller())->addSections(\site7\studio\services\starterkit\KitInstaller::kitSections($dir))) {
-            $report['added'][] = 'sections ' . implode(', ', $added);
-        }
-        $catalog = (new LibraryDistribution())->catalog();
-        $newTemplates = array_values(array_filter(
-            $manifest['requires']['templates'] ?? [],
-            fn($handle) => !in_array($packageManager->getPackageByHandle($handle)?->status, ['installed', 'enabled'], true)
-        ));
-        if ($newTemplates) {
-            $download = [];
-            foreach ($newTemplates as $handle) {
-                $download = array_merge($download, LibraryDistribution::closure($handle, $catalog)['handles']);
-            }
-            if ($errors = (new LibraryDistribution())->download(array_unique($download), $log)) {
-                throw new \Exception(implode(' ', $errors));
-            }
-            $installedPages = $this->installedTemplatePages();
-            foreach ($newTemplates as $handle) {
-                // A page renamed on the dev site comes back under a new
-                // handle (handles follow the slug) but is the same entry.
-                // Installing it as new kept this site's page and added the
-                // new blocks into it (docs/43 #64): update it from the
-                // package this site installed it with instead.
-                $newDir = (string)$packageManager->getPackagePath($handle);
-                $entryUid = (json_decode((string)@file_get_contents("{$newDir}/" . TemplateBuilder::META_FILE), true) ?: [])['entryUid'] ?? '';
-                $oldHandle = self::pageOwner($installedPages, (string)$entryUid, $handle);
-                if ($oldHandle !== null) {
-                    $oldDir = (string)$packageManager->getPackagePath($oldHandle);
-                    $report = self::mergeReports($report, $this->applyTemplate($oldDir, $newDir, $log));
-                }
-                // A renamed page's content went through the rule above; importing
-                // it again would add back the blocks of a page kept whole.
-                if (!$packageManager->installPackage($handle, $oldHandle === null) || !$packageManager->enablePackage($handle)) {
-                    throw new \Exception("The new page '{$handle}' could not be installed: " . implode(' ', $packageManager->getLastInstallWarnings()));
-                }
-                if ($oldHandle !== null) {
-                    $old = $packageManager->getPackageByHandle($oldHandle);
-                    $old->status = 'available';
-                    $old->save();
-                    unset($installedPages[$oldHandle]);
-                    $installedPages[$handle] = $entryUid;
-                    $report['updated'][] = "page {$oldHandle} (now {$handle})";
-                    $log("Page {$oldHandle} is now {$handle}: updated in place");
-                } else {
-                    $report['added'][] = "page {$handle}";
-                }
-            }
-        }
-
-        $meta = json_decode((string)file_get_contents("{$dir}/" . KitBuilder::META_FILE), true) ?: [];
-        $sectionUids = [];
-        foreach ($meta['demoSections'] ?? [] as $sectionHandle) {
-            if ($section = Craft::$app->getEntries()->getSectionByHandle($sectionHandle)) {
-                $sectionUids[] = $section->uid;
-            }
-        }
-
-        return self::mergeReports($report, $this->applyContent($baseline, $dir, ['sectionUids' => $sectionUids], KitBuilder::PLUGIN_TABLES));
-    }
-
-    /**
      * What SiteKitContent::signatures() needs to read a content directory as
      * this site would hold it now: the field layout element UIDs this site
      * has, and the elements it references that this site can't hold there
@@ -632,48 +446,6 @@ class LibraryUpdater extends Component
         }
 
         return ['fieldKeys' => $fieldKeys, 'missingIds' => $missing];
-    }
-
-    /**
-     * The page (entry UID) each Template package installed here builds.
-     *
-     * @return array<string, string> handle => entryUid
-     */
-    private function installedTemplatePages(): array
-    {
-        $packageManager = Site7Studio::getInstance()->packageManager;
-        $pages = [];
-        foreach ($packageManager->getAllPackages() as $record) {
-            if ($record->type !== 'template' || !in_array($record->status, ['installed', 'enabled'], true)) {
-                continue;
-            }
-            $meta = json_decode((string)@file_get_contents($packageManager->getPackagePath($record->handle) . '/' . TemplateBuilder::META_FILE), true) ?: [];
-            if (!empty($meta['entryUid'])) {
-                $pages[$record->handle] = $meta['entryUid'];
-            }
-        }
-
-        return $pages;
-    }
-
-    /**
-     * The installed Template package, other than $handle, that builds the
-     * page $entryUid, or null.
-     *
-     * @param array<string, string> $installedPages handle => entryUid
-     */
-    public static function pageOwner(array $installedPages, string $entryUid, string $handle): ?string
-    {
-        if ($entryUid === '') {
-            return null;
-        }
-        foreach ($installedPages as $installed => $uid) {
-            if ($uid === $entryUid && $installed !== $handle) {
-                return $installed;
-            }
-        }
-
-        return null;
     }
 
     /**

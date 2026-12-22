@@ -5,7 +5,7 @@ namespace site7\studio\assetbundles;
 use craft\web\AssetBundle;
 
 /**
- * Library page asset bundle.
+ * Library page asset bundle: the shared Studio CSS.
  */
 class LibraryBundle extends AssetBundle
 {
@@ -15,10 +15,6 @@ class LibraryBundle extends AssetBundle
 
         $this->depends = [
             Site7StudioBundle::class,
-        ];
-
-        $this->js = [
-            'js/library.js',
         ];
 
         parent::init();

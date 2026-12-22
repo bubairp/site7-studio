@@ -385,8 +385,9 @@ class ThemeUpdater extends ThemeInstaller
         $newSchema = $schemaService->forThisSite(ThemeSchemaService::withoutSections(json_decode((string)file_get_contents("{$dir}/" . ThemeSchemaService::FILE), true), $absent));
         $oldItems = array_column($oldSchema['items'], 'config', 'path');
         $newItems = array_map(fn($item) => ['path' => $item['path'], 'label' => $item['path'] . " ({$item['handle']})", 'config' => $item['config']], $newSchema['items']);
-        // The page-builder field ships without blocks; Section packages link
-        // theirs in, so this site's version always differs.
+        // The page-builder field itself is left as this site has it (it only
+        // holds the Container; sites from older Themes have other blocks on
+        // it). The Container's columns and elements update like any field.
         $structure = $updater->applyItems($oldItems, $newItems, $record, ["fields.{$newSchema['pageBuilderField']}"]);
 
         $oldExtras = $this->extras($baseline, $oldSchema, $schemaService);

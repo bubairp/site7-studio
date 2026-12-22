@@ -18,7 +18,7 @@
         {% if onlySiteSetup %}
             {{ "It set up this site, so the site keeps working and it stays installed - without updates until your plan includes it again."|t('site7-studio') }}
         {% else %}
-            {{ "They're disabled until you upgrade again. Blocks and pages can be removed after 14 days; a Starter Kit or Theme stays installed, without updates."|t('site7-studio') }}
+            {{ "They're disabled until you upgrade again. Designs can be removed after 14 days; the Theme stays installed, without updates."|t('site7-studio') }}
         {% endif %}
         <a href="{{ url('site7-studio/commerce', {tab: 'packages'}) }}">{{ "See them →"|t('site7-studio') }}</a>
         <a href="{{ url('site7-studio/commerce', {tab: 'subscription'}) }}">{{ "View plans →"|t('site7-studio') }}</a>

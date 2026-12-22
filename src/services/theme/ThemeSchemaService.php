@@ -13,9 +13,8 @@ use craft\helpers\ProjectConfig as ProjectConfigHelper;
  * the format v2 idea (SectionSchemaService) widened from one block to a site.
  *
  * Captured as everything reachable from the site's roots (sections, groups,
- * global sets, volumes), except the page-builder field's blocks: that field
- * is captured with no entry types, and each Section package links its own
- * block in when installed - so blocks stay separate Library packages.
+ * global sets, volumes), the page-builder field with its Container and
+ * elements included.
  *
  * Installed through ProjectConfig::set() in dependency order, then re-applied
  * so cycles resolve - existing items (matched by path/UID) are reused and
@@ -36,11 +35,7 @@ class ThemeSchemaService extends Component
      * Kinds a theme starts from; everything else is pulled in through
      * references. Fields and entry types are roots too: templates read
      * fields by handle (`entry.formBorderRadius ?? false`), and in Craft
-     * that's only safe while some field or layout has that handle - Site7 Engine's
-     * sitemap reads handles of the contact block's layout. Blocks still
-     * come from Section packages: the page-builder field ships without
-     * them, and a Section package links its block in (reusing the entry
-     * type and fields already here, same UID) and installs its template.
+     * that's only safe while some field or layout has that handle.
      */
     private const ROOT_KINDS = ['fs', 'volumes', 'sections', 'categoryGroups', 'tagGroups', 'globalSets', 'fields', 'entryTypes'];
 
@@ -67,10 +62,11 @@ class ThemeSchemaService extends Component
                 return;
             }
 
+            // The page-builder field keeps its entry types (the Container, and
+            // through it every element): pages are built with elements only.
             if ($pageBuilderFieldUid && $path === "fields.{$pageBuilderFieldUid}") {
                 $unpacked = ProjectConfigHelper::unpackAssociativeArrays(['x' => $config['settings']['entryTypes'] ?? []])['x'];
                 $pageBuilderEntryTypes = array_values(array_filter(array_map(fn($et) => is_array($et) ? ($et['uid'] ?? null) : $et, (array)$unpacked)));
-                $config['settings']['entryTypes'] = [];
             }
 
             foreach (self::references($path, $config, $index) as $ref) {

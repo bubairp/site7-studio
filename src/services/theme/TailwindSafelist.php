@@ -6,21 +6,12 @@ use Craft;
 use craft\helpers\FileHelper;
 
 /**
- * Keeps Tailwind's classes for Library blocks in a site's frontend build
- * (docs/59_TAILWIND_SAFELIST.md).
- *
- * The Theme's Tailwind v4 entry (frontend/src/css/app.css) scans the site's
- * own templates (`@source '../../../templates/**\/*.twig'`), so a customer
- * who runs `npm run build` gets only the classes of the blocks installed at
- * that moment - a block installed later shows partly unstyled. FILE, next to
- * the entry and added to it with an `@source` line, lists the classes of
- * every Library block:
- * - ThemeBuilder writes it from all Library Section packages of the author
- *   site, so the Theme ships it;
- * - installing or updating a Section package merges its classes in
- *   (PackageManagerService::installPackage(), LibraryUpdater::applySection());
- * - a Theme update merges the new Theme's list into the site's
- *   (ThemeUpdater::applyFiles()), never replaces it.
+ * The Tailwind safelist file of a site's frontend build
+ * (docs/59_TAILWIND_SAFELIST.md): FILE, next to the Tailwind v4 entry
+ * (frontend/src/css/app.css) and added to it with an `@source` line, lists
+ * classes the build must keep. A Theme update merges the new Theme's list
+ * into the site's (ThemeUpdater::applyFiles()), never replaces it. The pure
+ * helpers here read classes from templates and CSS.
  *
  * It's a generated file owned by no package, so it's never an installed-file
  * baseline (site7_installed_files): update/conflict checks don't see it.
@@ -276,120 +267,5 @@ class TailwindSafelist
         }
 
         return $selectors;
-    }
-
-    /**
-     * The live _blocks template of each Section package on this site.
-     *
-     * @return array<string, string> package name => template path
-     */
-    public static function installedBlockTemplates(): array
-    {
-        $packageManager = \site7\studio\Site7Studio::getInstance()->packageManager;
-        $templates = [];
-        foreach ($packageManager->getAllPackages() as $record) {
-            if ($record->type !== 'section' || !in_array($record->status, ['installed', 'enabled', 'disabled'], true)) {
-                continue;
-            }
-            $block = $packageManager->sectionBlockHandles($record->handle)[0] ?? null;
-            $template = $block ? \site7\studio\services\design\DesignLoader::blockTemplate($block) : null;
-            if ($template !== null) {
-                $templates[$record->name] = $template;
-            }
-        }
-
-        return $templates;
-    }
-
-    /**
-     * Per installed block, its utility classes the built CSS lacks; null
-     * without a build to check.
-     *
-     * @return array<string, string[]>|null package name => missing classes (blocks missing none left out)
-     */
-    public static function missingByBlock(string $root): ?array
-    {
-        $built = self::builtSelectors($root);
-        if ($built === null) {
-            return null;
-        }
-        $missing = [];
-        foreach (self::installedBlockTemplates() as $name => $template) {
-            $classes = array_values(array_filter(self::utilityClasses(\site7\studio\services\blocks\BlockParts::flatten($template)), fn($class) => !isset($built[$class])));
-            if ($classes) {
-                $missing[$name] = $classes;
-            }
-        }
-
-        return $missing;
-    }
-
-    /** The "run npm run build" message for missingByBlock()'s result, or null. */
-    public static function rebuildMessage(?array $missingByBlock): ?string
-    {
-        if (!$missingByBlock) {
-            return null;
-        }
-
-        return 'Run `npm run build` in frontend/ to apply the styles of ' . implode(', ', array_keys($missingByBlock))
-            . ': ' . array_sum(array_map('count', $missingByBlock)) . ' of their classes are not in the built CSS yet.';
-    }
-
-    /**
-     * The classes of every Section package template in this site's Library.
-     *
-     * @return string[]
-     */
-    public static function libraryClasses(): array
-    {
-        $packageManager = \site7\studio\Site7Studio::getInstance()->packageManager;
-        $classes = [];
-        foreach ($packageManager->getAllPackages() as $record) {
-            $path = $record->type === 'section' ? $packageManager->getPackagePath($record->handle) : null;
-            if ($path && is_file("{$path}/template.twig")) {
-                array_push($classes, ...self::extractClasses((string)file_get_contents("{$path}/template.twig")));
-            }
-        }
-
-        return array_values(array_unique($classes));
-    }
-
-    /**
-     * After a Section package's template arrived on this site: merge its
-     * classes into the safelist and say whether the built CSS lacks any.
-     *
-     * @return string|null a message asking for `npm run build`, or null
-     */
-    public static function afterBlockInstalled(string $name, string $templatePath): ?string
-    {
-        if (!is_file($templatePath)) {
-            return null;
-        }
-        try {
-            $root = rtrim(str_replace('\\', '/', (string)Craft::getAlias('@root')), '/');
-            $twig = (string)file_get_contents($templatePath);
-            if (self::merge($root, self::extractClasses($twig)) === null) {
-                return null;
-            }
-            $built = self::builtSelectors($root);
-            if ($built === null) {
-                return null;
-            }
-            $missing = array_values(array_filter(self::utilityClasses($twig), fn($class) => !isset($built[$class])));
-            if (!$missing) {
-                return null;
-            }
-            $message = sprintf(
-                'Run `npm run build` in frontend/ to apply the styles of %s: %d of its classes are not in the built CSS yet (%s%s).',
-                $name, count($missing), implode(', ', array_slice($missing, 0, 6)), count($missing) > 6 ? ', ...' : ''
-            );
-            Craft::warning($message, 'site7-studio');
-
-            return $message;
-        } catch (\Throwable $e) {
-            Craft::warning("Could not check the frontend styles of {$name}: " . $e->getMessage(), 'site7-studio');
-
-            return null;
-        }
     }
 }

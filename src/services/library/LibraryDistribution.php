@@ -9,40 +9,32 @@ use site7\studio\models\marketplace\PackageBundleManifest;
 use site7\studio\repositories\marketplace\Commerce24MarketplaceRepository;
 use site7\studio\repositories\marketplace\Commerce24PublishTarget;
 use site7\studio\services\design\DesignBuilder;
-use site7\studio\services\import\SectionSchemaService;
 use site7\studio\services\PackageExportService;
 use site7\studio\services\PackageImportService;
-use site7\studio\services\starterkit\KitBuilder;
-use site7\studio\services\template\TemplateBuilder;
 use site7\studio\services\theme\ThemeBuilder;
 use site7\studio\Site7Studio;
 
 /**
  * Library packages through Commerce24 (docs/52_LIBRARY_DISTRIBUTION.md).
  *
- * Author site: publish() sends each Library package - Section (format v2),
- * Theme, Template (format v2), Library Starter Kit - to Commerce24 as its
- * own archive, with catalog metadata (name, pricingType, requires...), so
- * a site downloads only what it needs.
+ * Author site: publish() sends each Library package - the Theme and the
+ * designs - to Commerce24 as its own archive, with catalog metadata (name,
+ * pricingType, requires...), so a site downloads only what it needs.
  *
- * Customer site: check() resolves a Starter Kit's packages from the catalog
- * (kit -> Theme + Templates -> Sections) and their entitlements; download()
- * fetches the missing ones - every archive must be signed by Commerce24 -
- * into this site's Library, without installing them.
+ * Customer site: download() fetches a package and what it requires (a
+ * design -> its Theme) - every archive must be signed by Commerce24 - into
+ * this site's Library, without installing it.
  */
 class LibraryDistribution extends Component
 {
     /** Library kinds that are distributed, with the file marking their current format. */
     private const KINDS = [
-        'section' => SectionSchemaService::FILE,
         'theme' => ThemeBuilder::META_FILE,
-        'template' => TemplateBuilder::META_FILE,
-        'starter-kit' => KitBuilder::META_FILE,
         'design' => DesignBuilder::META_FILE,
     ];
 
     /** requires keys that point at other Library packages */
-    private const REQUIRES_KEYS = ['themes', 'templates', 'sections'];
+    private const REQUIRES_KEYS = ['themes'];
 
     // ------------------------------------------------------------- author side
 
@@ -180,7 +172,7 @@ class LibraryDistribution extends Component
         $path = (string)$packageManager->getPackagePath($handle);
         $manifest = json_decode((string)file_get_contents("{$path}/manifest.json"), true) ?: [];
         $library = null;
-        if (in_array($record->type, ['theme', 'template', 'starter-kit', 'design'], true)) {
+        if (isset(self::KINDS[$record->type])) {
             $library = json_decode((string)@file_get_contents("{$path}/" . self::KINDS[$record->type]), true);
             unset($library['envKeys']);
         }
@@ -193,7 +185,7 @@ class LibraryDistribution extends Component
             // Commerce24 offers this version only to a Site7 Studio at least this new (docs/52 §5)
             'minimumSite7Version' => ($manifest['minimumSite7Version'] ?? '') ?: null,
             'requires' => self::libraryRequires($manifest['requires'] ?? []),
-            'formatVersion' => $record->type === 'section' ? SectionSchemaService::FORMAT_VERSION : ($library['formatVersion'] ?? 1),
+            'formatVersion' => $library['formatVersion'] ?? 1,
             'library' => $library,
         ], fn($value) => $value !== null);
     }
@@ -278,23 +270,6 @@ class LibraryDistribution extends Component
     }
 
     /**
-     * Library Starter Kits Commerce24 offers that aren't in this site's Library.
-     *
-     * @return array[] catalog entries
-     */
-    public function remoteKits(): array
-    {
-        $packageManager = Site7Studio::getInstance()->packageManager;
-
-        return array_values(array_filter(
-            $this->catalog(),
-            fn($entry) => ($entry['type'] ?? null) === 'starter-kit'
-                && (int)($entry['metadata']['formatVersion'] ?? 0) === KitBuilder::FORMAT_VERSION
-                && !$packageManager->getPackagePath($entry['handle'])
-        ));
-    }
-
-    /**
      * $handle and everything it requires, transitively, in catalog order
      * of discovery; handles missing from the catalog are reported apart.
      *
@@ -324,46 +299,6 @@ class LibraryDistribution extends Component
     }
 
     /**
-     * Whether a kit from Commerce24 can be downloaded and installed here.
-     *
-     * @return array{errors: string[], warnings: string[], kit: array|null, download: string[], downloadSize: int}
-     */
-    public function check(string $kitHandle): array
-    {
-        $result = ['errors' => [], 'warnings' => [], 'kit' => null, 'download' => [], 'downloadSize' => 0];
-        $catalog = $this->catalog(true);
-        $kit = $catalog[$kitHandle] ?? null;
-        if (($kit['type'] ?? null) !== 'starter-kit') {
-            $result['errors'][] = "'{$kitHandle}' is not a Starter Kit in the Commerce24 catalog.";
-            return $result;
-        }
-        $result['kit'] = $kit;
-
-        $closure = self::closure($kitHandle, $catalog);
-        foreach ($closure['missing'] as $missing) {
-            $result['errors'][] = "The kit needs '{$missing}', which Commerce24 doesn't offer.";
-        }
-        $packageManager = Site7Studio::getInstance()->packageManager;
-        foreach ($closure['handles'] as $handle) {
-            $entry = $catalog[$handle];
-            if (empty($entry['entitled']) && array_key_exists('entitled', $entry)) {
-                $result['errors'][] = "'" . ($entry['name'] ?? $handle) . "' is a paid package that isn't in your plan or purchases.";
-            }
-            if (!$packageManager->getPackagePath($handle) || self::isOutdatedUninstalled($handle, $entry)) {
-                $result['download'][] = $handle;
-                $result['downloadSize'] += (int)($entry['size'] ?? 0);
-            }
-        }
-
-        $craftVersion = $kit['metadata']['library']['craftVersion'] ?? null;
-        if ($craftVersion && !\site7\studio\services\support\CraftVersion::isCompatible($craftVersion)) {
-            $result['errors'][] = 'This kit is for Craft ' . \site7\studio\services\support\CraftVersion::range($craftVersion) . " (built on {$craftVersion}); this site runs Craft " . Craft::$app->getVersion() . '.';
-        }
-
-        return $result;
-    }
-
-    /**
      * Downloads $handle and every Library package it requires that this
      * site doesn't have (each signature-checked, not installed), from a
      * fresh catalog - it may have been published minutes ago.
@@ -385,8 +320,10 @@ class LibraryDistribution extends Component
     }
 
     /**
-     * Downloads every package Commerce24 offers this site into its Library
-     * (not installed), skipping paid ones it isn't entitled to.
+     * Downloads every Theme and design Commerce24 offers this site into its
+     * Library (not installed), skipping paid ones it isn't entitled to and
+     * other package types (the old blocks, pages and kits are no longer
+     * Library packages).
      *
      * @return string[] errors
      */
@@ -394,14 +331,17 @@ class LibraryDistribution extends Component
     {
         $log ??= fn(string $line) => null;
         // What a package requires first, as downloadWithRequirements()'s closure does.
-        $rank = ['theme' => 0, 'design' => 1, 'section' => 2, 'template' => 3, 'starter-kit' => 4];
+        $rank = ['theme' => 0, 'design' => 1];
         $handles = [];
         foreach ($this->catalog(true) as $handle => $entry) {
+            if (!isset($rank[$entry['type'] ?? ''])) {
+                continue;
+            }
             if (array_key_exists('entitled', $entry) && empty($entry['entitled'])) {
                 $log("{$handle}: not in your plan or purchases - skipped");
                 continue;
             }
-            $handles[(string)$handle] = $rank[$entry['type'] ?? ''] ?? 5;
+            $handles[(string)$handle] = $rank[$entry['type']];
         }
         asort($handles);
 
@@ -473,15 +413,7 @@ class LibraryDistribution extends Component
 
     public static function isCurrentFormat(string $type, string $path): bool
     {
-        if (!isset(self::KINDS[$type]) || !is_file("{$path}/" . self::KINDS[$type])) {
-            return false;
-        }
-        if ($type === 'section') {
-            $schema = json_decode((string)file_get_contents("{$path}/" . SectionSchemaService::FILE), true);
-            return (int)($schema['formatVersion'] ?? 0) === SectionSchemaService::FORMAT_VERSION;
-        }
-
-        return true;
+        return isset(self::KINDS[$type]) && is_file("{$path}/" . self::KINDS[$type]);
     }
 
     /** @return array<string, string[]> the requires keys that point at Library packages */

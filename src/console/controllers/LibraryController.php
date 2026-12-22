@@ -32,7 +32,7 @@ class LibraryController extends Controller
     /** @var bool report what reconcile/restore would do, change nothing */
     public bool $dryRun = false;
 
-    /** @var bool reconcile also matches Themes, Templates and Starter Kits (customer sites only, not the author site) */
+    /** @var bool reconcile also matches the Theme (customer sites only, not the author site) */
     public bool $siteContent = false;
 
     public function options($actionID): array
@@ -47,10 +47,10 @@ class LibraryController extends Controller
     }
 
     /**
-     * Marks Library packages whose blocks are already on this site as
+     * Marks the Library Theme already on this site as
      * installed, and adds their missing file baselines - for a plugin
      * reinstalled without an uninstall snapshot (docs/58).
-     * --site-content also matches Themes, Templates and Starter Kits: only on a site that installed them from the Library, never the author site.
+     * Without --site-content it only adds missing file baselines; --site-content matches the Theme: only on a site that installed it from the Library, never the author site.
      * Usage: php craft site7-studio/library/reconcile [--dry-run] [--site-content]
      */
     public function actionReconcile(): int
@@ -134,7 +134,7 @@ class LibraryController extends Controller
 
     /**
      * Renames a Library package (the name customers see); the handle stays.
-     * Usage: php craft site7-studio/library/rename rp-craft-starter-kit "Site7 Full Kit"
+     * Usage: php craft site7-studio/library/rename rp-craft-theme "RP Craft Theme"
      */
     public function actionRename(string $handle, string $name): int
     {
@@ -146,7 +146,7 @@ class LibraryController extends Controller
 
     /**
      * Sets a Library package's price type (free, premium, private, enterprise).
-     * Usage: php craft site7-studio/library/pricing rp-craft-starter-kit premium
+     * Usage: php craft site7-studio/library/pricing rp-craft-theme premium
      */
     public function actionPricing(string $handle, string $pricingType): int
     {
@@ -243,7 +243,7 @@ class LibraryController extends Controller
      * Downloads a package and everything it requires into this site's Library, without installing.
      * --all: every package Commerce24 offers this site (entitled ones), e.g. to fill a deployed copy of the author site.
      * Packages already in the Library are skipped.
-     * Usage: php craft site7-studio/library/download rp-craft-starter-kit | --all
+     * Usage: php craft site7-studio/library/download rp-craft-theme | --all
      */
     public function actionDownload(?string $handle = null): int
     {

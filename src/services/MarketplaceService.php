@@ -17,16 +17,10 @@ use site7\studio\Site7Studio;
  * packages can be fetched from (today, only a Local Repository - a folder on
  * this server - but built around MarketplaceRepositoryInterface so remote/
  * private/company/official repositories can register alongside it later),
- * update checking, and the Package Manager actions (Reinstall/Repair) that
- * sit next to Export/Import in the Marketplace UI.
+ * update checking, and the package dependency and version history
+ * (site7_package_dependencies, site7_package_versions).
  *
- * This does not replace PackageManagerService - installing, enabling,
- * disabling and Craft-resource generation all still happen there. This
- * service is additive: it reads/writes the previously-dormant
- * site7_package_dependencies and site7_package_versions tables (present
- * since the original package-tables migration but never populated until
- * Package Distribution), and layers repository/update/reinstall/repair
- * behavior on top of the existing install lifecycle.
+ * Installing, enabling and disabling happen in PackageManagerService.
  */
 class MarketplaceService extends Component
 {
@@ -144,128 +138,9 @@ class MarketplaceService extends Component
     }
 
     /**
-     * Fetches a package straight from a specific repository listing (the
-     * Repository tab's "Install" button) and imports it, regardless of
-     * whether it's currently installed - unlike updatePackage(), which only
-     * ever acts on a handle that's already present in getAllPackages().
-     * This is what makes a repository listing actually installable on its
-     * own, rather than only reachable via a manual Import upload.
-     *
-     * @throws \Exception if the repository doesn't exist, doesn't have this
-     *                     package, isn't entitled (Commerce24 only - see
-     *                     below), or the fetched archive fails validation.
-     */
-    public function installFromRepository(string $repositoryHandle, string $handle): array
-    {
-        $repository = $this->getRepository($repositoryHandle);
-        if (!$repository) {
-            throw new \Exception("Repository '{$repositoryHandle}' was not found.");
-        }
-
-        // The Local Repository has no entitlement concept - it's just files
-        // this admin already put on this server. Commerce24's catalog is
-        // different: it can list premium packages this account hasn't
-        // purchased or isn't on a plan for, and without this check this
-        // button would happily download and install one anyway, bypassing
-        // the exact same isEntitled() gate PackageService::installEntitled()
-        // enforces for the Commerce & Licensing Packages tab's own Install
-        // button. Both entry points now agree on the same rule.
-        if ($repository instanceof Commerce24MarketplaceRepository && !Site7Studio::getInstance()->commercePackages->isEntitled($handle)) {
-            throw new \Exception("'{$handle}' is not included in your current plan or purchases.");
-        }
-
-        Site7Studio::getInstance()->commercePackages->assertWithinPackageLimit($handle);
-
-        $path = $repository->fetchPackage($handle);
-
-        // Commerce24 signs everything it serves, so an unsigned download
-        // means tampering in transit or a misconfigured server.
-        $importService = new PackageImportService();
-        $validation = $importService->validatePackage($path, $repository instanceof Commerce24MarketplaceRepository);
-        if (!$validation->valid) {
-            throw new \Exception('The package failed validation: ' . implode(' ', $validation->errors));
-        }
-
-        return $importService->importPackage($validation, [
-            'overwriteConflicts' => true,
-            'install' => true,
-            'enable' => true,
-        ]);
-    }
-
-    /**
-     * Removes and reinstalls a package's generated Craft resources from its
-     * current files on disk, preserving its enable state. Useful when a
-     * package's Craft resources (fields/entry types) have drifted from its
-     * package files, without needing a full re-import.
-     *
-     * Refused for a Theme or Library Starter Kit (setsUpTheSite()): they
-     * install only through the Install screen, and running a kit's install
-     * again re-applies its menus and demo content over the live site -
-     * verified 2026-10-09, it dropped the site's own pages from the sitemap.
-     */
-    public function reinstallPackage(string $handle): bool
-    {
-        $packageManager = Site7Studio::getInstance()->packageManager;
-        $record = $packageManager->getPackageByHandle($handle);
-        if (!$record) {
-            return false;
-        }
-        if ($packageManager->setsUpTheSite($handle)) {
-            Craft::warning("Not reinstalling '{$handle}': a Theme or Starter Kit sets up the whole site.", __METHOD__);
-            return false;
-        }
-
-        $wasEnabled = $record->status === 'enabled';
-
-        $packageManager->removePackage($handle);
-        if (!$packageManager->installPackage($handle)) {
-            return false;
-        }
-        if ($wasEnabled) {
-            $packageManager->enablePackage($handle);
-        }
-
-        return true;
-    }
-
-    /**
-     * Re-syncs a package's DB record from its files on disk and, for an
-     * installed/enabled Section, regenerates any of its Craft resources
-     * (fields/entry types) that may be missing - without touching content,
-     * enable state, or Matrix linkage. Lighter-weight than Reinstall.
-     */
-    public function repairPackage(string $handle): bool
-    {
-        $packageManager = Site7Studio::getInstance()->packageManager;
-        $packageManager->discoverPackages();
-
-        $record = $packageManager->getPackageByHandle($handle);
-        if (!$record) {
-            return false;
-        }
-
-        if ($record->type === 'section' && in_array($record->status, ['installed', 'enabled'], true)) {
-            $path = $packageManager->getPackagePath($handle);
-            if ($path) {
-                Site7Studio::getInstance()->craftResourceGenerator->generateResources($path);
-            }
-        }
-
-        return true;
-    }
-
-    /**
-     * Persists a package's currently-resolved `requires` graph, PLUS (Phase
-     * 16) its `dependencies.sharedResources` graph, into
-     * site7_package_dependencies (previously written by nothing - the
-     * install-time cascade in PackageManagerService::installPackage() reads
-     * straight from the manifest instead). Called after import/export so the
-     * table reflects reality; replaces any rows already recorded for this
-     * package to avoid duplicates on repeated imports. Shared Resource edges
-     * are recorded with dependencyType = 'sharedResource' - this is the only
-     * place "Referenced By"/usage count for a Shared Resource is computed
-     * from (see SharedResourceRegistryService::getDependentPackages()).
+     * Persists a package's `requires` graph (a design -> its Theme) into
+     * site7_package_dependencies. Called after import/export; replaces any
+     * rows already recorded for this package.
      */
     public function syncDependencyRecords(PackageRecord $record): void
     {
@@ -288,18 +163,6 @@ class MarketplaceService extends Component
                 $dependency->optional = false;
                 $dependency->save();
             }
-        }
-
-        foreach ((array)($manifest->dependencies['sharedResources'] ?? []) as $sharedHandle) {
-            if (!is_string($sharedHandle) || $sharedHandle === '') {
-                continue;
-            }
-            $dependency = new PackageDependencyRecord();
-            $dependency->packageId = $record->id;
-            $dependency->dependencyType = 'sharedResource';
-            $dependency->dependencyHandle = $sharedHandle;
-            $dependency->optional = false;
-            $dependency->save();
         }
     }
 

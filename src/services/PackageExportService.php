@@ -17,26 +17,24 @@ use site7\studio\Site7Studio;
  * A .s7pkg is a plain zip containing:
  *   - bundle-manifest.json          (PackageBundleManifest - describes what's inside)
  *   - packages/<handle>/...         (one full copy of each bundled package's own
- *                                     directory, exactly as PackageReader/
- *                                     PackageAuthoringService already read/write it -
- *                                     manifest.json plus whatever type-specific files
- *                                     it has: fields.yaml, matrix.yaml, template.twig,
- *                                     preview/, resources/, README.md, etc.)
+ *                                     directory, exactly as PackageReader reads it -
+ *                                     manifest.json plus its type's files: theme.json,
+ *                                     schema.json, files/ for a Theme; design.json and
+ *                                     its folders for a design; README.md)
  *
- * Since Templates/Starter Kits only ever reference sibling packages
- * by handle (never duplicate their content - see PackageManifest's docblock),
- * an export is only self-contained if its full dependency closure is bundled
- * alongside it - which is the default here.
+ * Library publishing exports each package alone (includeDependencies false).
  */
 class PackageExportService extends Component
 {
     /**
-     * Exports $handle (and, by default, everything it `requires`) to a new
-     * .s7pkg file under storage/site7-studio/exports/, and returns its path.
+     * Exports $handle to a new .s7pkg file under
+     * storage/site7-studio/exports/, and returns its path.
      *
-     * @throws \Exception if the package or one of its dependencies can't be found on disk.
+     * @param bool $includeDependencies kept for callers; a Theme or design is
+     *   always exported alone (a design's Theme is its own listing)
+     * @throws \Exception if the package can't be found on disk.
      */
-    public function exportPackage(string $handle, bool $includeDependencies = true): string
+    public function exportPackage(string $handle, bool $includeDependencies = false): string
     {
         $packageManager = Site7Studio::getInstance()->packageManager;
         $root = $packageManager->getPackageByHandle($handle);
@@ -44,9 +42,7 @@ class PackageExportService extends Component
             throw new \Exception("Package '{$handle}' was not found.");
         }
 
-        $closure = $includeDependencies
-            ? $this->resolveDependencyClosure($handle)
-            : [$handle => $root];
+        $closure = [$handle => $root];
 
         $exportDir = Craft::getAlias('@storage') . '/site7-studio/exports';
         FileHelper::createDirectory($exportDir);
@@ -75,7 +71,6 @@ class PackageExportService extends Component
             'craftVersion' => Craft::$app->getVersion(),
             'site7Version' => $this->getPluginVersion(),
             'packages' => $bundleEntries,
-            'requiredSharedResources' => $this->collectSharedResourceHandles($closure),
         ]);
 
         $filename = $handle . '-' . $root->version . '-' . date('YmdHis') . '.s7pkg';
@@ -106,94 +101,6 @@ class PackageExportService extends Component
         ]));
 
         return $zipPath;
-    }
-
-    /**
-     * Walks a package's `requires` graph (and, for Starter Kits, its
-     * `pages[].templateHandle` references) to collect every package that
-     * must be bundled alongside it for the export to be self-contained.
-     * The root handle is always included, first.
-     *
-     * @return PackageRecord[] keyed by handle, root first
-     * @throws \Exception if a required handle can't be resolved to an installed/available package.
-     */
-    public function resolveDependencyClosure(string $rootHandle): array
-    {
-        $packageManager = Site7Studio::getInstance()->packageManager;
-        $closure = [];
-        $queue = [$rootHandle];
-
-        while (!empty($queue)) {
-            $currentHandle = array_shift($queue);
-            if (isset($closure[$currentHandle])) {
-                continue;
-            }
-
-            $record = $packageManager->getPackageByHandle($currentHandle);
-            if (!$record) {
-                throw new \Exception("Required package '{$currentHandle}' was not found; cannot resolve its dependency graph.");
-            }
-            $closure[$currentHandle] = $record;
-
-            $manifest = $record->getManifest();
-            if (!$manifest) {
-                continue;
-            }
-
-            $requiredHandles = [];
-            switch ($record->type) {
-                case 'template':
-                    $requiredHandles = array_merge(
-                        $manifest->requires['themes'] ?? [],
-                        $manifest->requires['sections'] ?? []
-                    );
-                    break;
-                case 'starter-kit':
-                    $requiredHandles = array_merge($manifest->requires['themes'] ?? [], $manifest->requires['templates'] ?? []);
-                    foreach ($manifest->pages as $page) {
-                        if (!empty($page['templateHandle'])) {
-                            $requiredHandles[] = $page['templateHandle'];
-                        }
-                    }
-                    break;
-            }
-
-            foreach (array_unique($requiredHandles) as $requiredHandle) {
-                if (!isset($closure[$requiredHandle])) {
-                    $queue[] = $requiredHandle;
-                }
-            }
-        }
-
-        return $closure;
-    }
-
-    /**
-     * Collects the union of every Shared Resource handle referenced by any
-     * package in $closure, via each package's manifest `dependencies.sharedResources`.
-     * Shared Resources themselves are never bundled (they must already exist
-     * live on the installing site), so this is purely a manifest-level
-     * declaration of what the archive needs.
-     *
-     * @param PackageRecord[] $closure keyed by handle
-     * @return string[] unique, sorted Shared Resource handles
-     */
-    private function collectSharedResourceHandles(array $closure): array
-    {
-        $handles = [];
-        foreach ($closure as $record) {
-            $manifest = $record->getManifest();
-            if (!$manifest) {
-                continue;
-            }
-            foreach ((array)($manifest->dependencies['sharedResources'] ?? []) as $sharedHandle) {
-                $handles[$sharedHandle] = true;
-            }
-        }
-
-        $result = array_keys($handles);
-        sort($result);
-        return $result;
     }
 
     /**

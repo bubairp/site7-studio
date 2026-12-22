@@ -1,0 +1,79 @@
+{% extends "_layouts/cp" %}
+{% set title = "Updates" %}
+{% set selectedSubnavItem = "library" %}
+
+{% block sidebar %}
+    {% include "site7-studio/_components/sidebar" with { selectedItem: 'update' } only %}
+{% endblock %}
+
+{% set content %}
+{# ---------------------------------------------------- Library updates (docs/53) #}
+<div class="pane">
+    <h2>Library updates</h2>
+    <p class="light">Newer versions of the Theme and designs installed from the Site7 Library. Whatever was changed on this site is kept: an update only changes fields, templates and content that are still as they were installed. The database is backed up first.</p>
+    {% if authorSite %}
+        <p class="notice">This is the author site: its Theme and designs come from its own files and reach servers by deploy, so Library updates don't apply here.</p>
+    {% elseif libraryUpdates is empty %}
+        <p>Everything installed from the Library is up to date.</p>
+    {% else %}
+        <form method="post" accept-charset="UTF-8">
+            {{ csrfInput() }}
+            {{ actionInput('site7-studio/updates/update-library') }}
+            <table class="data fullwidth">
+                <thead><tr><th class="thin"></th><th>Package</th><th>Version</th><th>Release notes</th></tr></thead>
+                <tbody>
+                {% for u in libraryUpdates %}
+                    <tr>
+                        <td class="thin">
+                            {% if u.supported and u.entitled %}
+                                <input type="checkbox" name="handles[]" value="{{ u.handle }}" checked>
+                            {% endif %}
+                        </td>
+                        <td><strong>{{ u.name }}</strong> <span class="light">{{ u.type|title }}</span><br><code>{{ u.handle }}</code></td>
+                        <td>{{ u.from }} → <strong>{{ u.to }}</strong></td>
+                        <td>
+                            {% set notes = u.notes ?? [] %}
+                            {% if notes|length > 1 %}
+                                {% for n in notes %}<strong>{{ n.version }}</strong>: {{ n.notes }}{% if not loop.last %}<br>{% endif %}{% endfor %}
+                            {% elseif notes|length == 1 %}
+                                {{ notes[0].notes }}
+                            {% else %}
+                                {{ u.releaseNotes ?: '–' }}
+                            {% endif %}
+                            {% if u.needsStudio ?? false %}<br><span class="warning">{{ u.needsStudio }}</span>
+                            {% elseif u.needsTheme ?? false %}<br><span class="warning">{{ u.needsTheme }}</span>
+                            {% elseif not u.supported %}<br><span class="warning">{{ u.type|title }} updates aren't supported.</span>{% endif %}
+                            {% if not u.entitled %}<br><span class="error">Not in your plan.</span>{% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            <button type="submit" class="btn submit">Update selected</button>
+        </form>
+    {% endif %}
+</div>
+
+{# ---------------------------------------------- Theme overrides (docs/60 §3) #}
+{% if themeOverrides is not empty %}
+<div class="pane">
+    <h2>Theme overrides to review</h2>
+    <p class="light">This site has its own copy of these base theme templates in <code>templates/</code>, so it doesn't get the theme's changes to them. <code>php craft site7-studio/theme/overrides</code> lists every override.</p>
+    <table class="data fullwidth">
+        <thead><tr><th>Template</th><th>Why</th></tr></thead>
+        <tbody>
+        {% for path, o in themeOverrides %}
+            <tr>
+                <td><code>{{ path }}</code></td>
+                <td>
+                    {% if o.state == 'changed' %}<span class="warning">The theme changed this file since it was copied{{ o.theme ? ' (from ' ~ o.theme ~ ')' }}: compare your copy with the theme's.</span>
+                    {% elseif o.state == 'removed' %}<span class="warning">The theme no longer has this file: your copy may be unused.</span>
+                    {% else %}<span class="light">Not recorded as an override (copied by hand), so theme changes to it can't be detected.</span>{% endif %}
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+{% endset %}

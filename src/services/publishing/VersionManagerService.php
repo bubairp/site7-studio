@@ -7,7 +7,6 @@ use site7\studio\events\publishing\VersionCreatedEvent;
 use site7\studio\interfaces\VersionManagerInterface;
 use site7\studio\records\PackageRecord;
 use site7\studio\records\PackageVersionRecord;
-use site7\studio\services\PackageAuthoringService;
 use site7\studio\services\PackageExportService;
 use site7\studio\Site7Studio;
 
@@ -46,10 +45,16 @@ class VersionManagerService extends Component implements VersionManagerInterface
         // Step 7 plan flagged for this method.
         $newVersion = $this->bumpVersion($this->resolveBumpBaseVersion($record), $bumpType);
 
-        // Writes through the exact same manifest.json + PackageRecord path
-        // every other metadata edit already uses - no separate write path
-        // for "version" specifically.
-        (new PackageAuthoringService())->updatePackage($handle, ['version' => $newVersion]);
+        // The new version into the package's manifest.json and its record.
+        $packagePath = $packageManager->getPackagePath($handle);
+        if (!$packagePath || !is_file("{$packagePath}/manifest.json")) {
+            throw new \Exception('Package manifest not found on disk.');
+        }
+        $manifestData = json_decode((string)file_get_contents("{$packagePath}/manifest.json"), true) ?: [];
+        $manifestData['version'] = $newVersion;
+        file_put_contents("{$packagePath}/manifest.json", json_encode($manifestData, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+        $record->version = $newVersion;
+        $record->save();
 
         // Reuses PackageExportService::exportPackage() for the actual .s7pkg
         // archive + content checksum - it already calls

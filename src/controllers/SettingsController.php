@@ -16,6 +16,12 @@ class SettingsController extends Controller
         $settings = Site7Studio::getInstance()->getSettings();
         $allowAdminChanges = Craft::$app->getConfig()->getGeneral()->allowAdminChanges;
         $overriddenKeys = \site7\studio\models\Settings::overriddenKeys();
+        $editableKeys = \site7\studio\models\Settings::editableKeys(array_keys($settings->getAttributes()), $overriddenKeys, $allowAdminChanges);
+        // The page builder is the Theme's: only the site the Theme is built on chooses it
+        $authorSite = \site7\studio\services\library\LibraryUpdater::isAuthorSite();
+        if (!$authorSite) {
+            $editableKeys = array_values(array_diff($editableKeys, ['matrixFieldUid']));
+        }
 
         return $this->renderTemplate('site7-studio/settings', [
             'title' => 'Settings',
@@ -24,7 +30,9 @@ class SettingsController extends Controller
             // not submitted); overriddenKeys show the config file's value.
             'allowAdminChanges' => $allowAdminChanges,
             'overriddenKeys' => $overriddenKeys,
-            'editableKeys' => \site7\studio\models\Settings::editableKeys(array_keys($settings->getAttributes()), $overriddenKeys, $allowAdminChanges),
+            'editableKeys' => $editableKeys,
+            'authorSite' => $authorSite,
+            'pageBuilderField' => $settings->matrixFieldUid ? Craft::$app->getFields()->getFieldByUid($settings->matrixFieldUid) : null,
             'matrixFields' => array_values(array_filter(Craft::$app->getFields()->getAllFields(), fn($field) => $field instanceof Matrix)),
             'system' => $this->getSystemInfo(),
             'links' => $this->getAboutLinks(),
@@ -119,21 +127,15 @@ class SettingsController extends Controller
             $submitted['packageCategories'] = array_values(array_filter(array_map('trim', explode("\n", $submitted['packageCategories']))));
         }
 
-        // The page builder: an existing Matrix field, or none.
+        // The page builder: an existing Matrix field, or none; only on the site the Theme is built on.
+        if (!\site7\studio\services\library\LibraryUpdater::isAuthorSite()) {
+            unset($submitted['matrixFieldUid']);
+        }
         if (array_key_exists('matrixFieldUid', $submitted)) {
             $submitted['matrixFieldUid'] = $submitted['matrixFieldUid'] ?: null;
             if ($submitted['matrixFieldUid'] !== null && !Craft::$app->getFields()->getFieldByUid($submitted['matrixFieldUid']) instanceof Matrix) {
                 Craft::$app->getSession()->setError(Craft::t('site7-studio', 'Choose a Matrix field.'));
                 return $this->redirectToPostedUrl();
-            }
-            // Enabled Section packages are linked into the current field;
-            // switching would strand their blocks there.
-            if ($submitted['matrixFieldUid'] !== ($plugin->getSettings()->matrixFieldUid ?: null)) {
-                $linked = array_filter($plugin->packageManager->getAllPackages(), fn($record) => $record->type === 'section' && $record->status === 'enabled');
-                if ($linked) {
-                    Craft::$app->getSession()->setError(Craft::t('site7-studio', 'The page builder can’t change while {count} Section packages are enabled in it. Disable them first, or keep this page builder.', ['count' => count($linked)]));
-                    return $this->redirectToPostedUrl();
-                }
             }
         }
 

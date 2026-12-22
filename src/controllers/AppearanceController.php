@@ -128,12 +128,12 @@ class AppearanceController extends Controller
             $this->setFailFlash('Designs are installed and changed on your development site, then deployed.');
             return $this->redirect('site7-studio/appearance');
         }
-        $id = Site7Studio::getInstance()->siteKitJobs->start(
+        $id = Site7Studio::getInstance()->commandJobs->start(
             "{$verb} {$command[1]}",
             $command,
             ['label' => 'Appearance', 'url' => 'site7-studio/appearance']
         );
 
-        return $this->redirect("site7-studio/site-kits/job/{$id}");
+        return $this->redirect("site7-studio/jobs/{$id}");
     }
 }

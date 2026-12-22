@@ -91,6 +91,8 @@ class DesignReachability
      * Overrides none of whose recorded includers still includes them on this
      * site. $source returns an includer's source as the site renders it (the
      * design's copy, else the site's own), or null when the site lacks it.
+     * Only includers the site has are listed; when it has none of them (the
+     * Theme no longer ships them) the override is left out, as nothing can use it.
      *
      * @param array<string, string[]> $includedBy from the design's design.json
      * @param callable(string): ?string $source
@@ -101,15 +103,21 @@ class DesignReachability
         $unreachable = [];
         foreach ($includedBy as $override => $includers) {
             $reached = false;
+            $present = [];
             foreach ((array)$includers as $includer) {
                 $content = $source((string)$includer);
-                if ($content !== null && self::references($content, (string)$override)) {
+                if ($content === null) {
+                    continue;
+                }
+                $present[] = (string)$includer;
+                if (self::references($content, (string)$override)) {
                     $reached = true;
                     break;
                 }
             }
-            if (!$reached && $includers) {
-                $unreachable[(string)$override] = array_values((array)$includers);
+            // None of its includers is on the site (the Theme dropped them): there's nothing to update
+            if (!$reached && $present) {
+                $unreachable[(string)$override] = $present;
             }
         }
 

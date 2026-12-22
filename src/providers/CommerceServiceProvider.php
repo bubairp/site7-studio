@@ -15,7 +15,7 @@ use site7\studio\Site7Studio;
 /**
  * Registers the Commerce & Licensing Platform's services onto the plugin's
  * service locator, following the same ServiceProviderInterface pattern as
- * CoreServiceProvider/CpServiceProvider/LibraryServiceProvider.
+ * CoreServiceProvider/CpServiceProvider.
  *
  * `commercePackages` is deliberately not named `packageManager` - that
  * remains the Package Engine's own service (install/enable/disable state on

@@ -1,6 +1,5 @@
 {#
- # Settings Sidebar Component: Settings, Account & License, and in Dev Mode the
- # authoring tools of the site the Library is built on.
+ # Settings Sidebar Component: Settings and Account & License.
  #
  # Params:
  #   selectedItem (string, optional) - key of the current page
@@ -11,14 +10,6 @@
         commerce: { label: 'Account & License', url: 'site7-studio/commerce' },
     } },
 } %}
-{% if craft.app.config.general.devMode %}
-    {% set sidebarItems = sidebarItems|merge({
-        author: { heading: 'Author tools', nested: {
-            publishing: { label: 'Publishing', url: 'site7-studio/publishing' },
-            'site-kits': { label: 'Site Kits', url: 'site7-studio/site-kits' },
-        } },
-    }) %}
-{% endif %}
 
 {% include "_includes/nav" with {
     label: 'Settings Navigation',

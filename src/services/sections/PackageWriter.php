@@ -15,7 +15,7 @@ use craft\helpers\Json;
 use craft\helpers\StringHelper;
 
 /**
- * Exports a builder section (a Container, or a Saved Section / Custom Card entry) as a library package
+ * Exports a builder section (a Container, or a Saved Section / Custom Card / Entry template entry) as a library package
  * (Site7 Engine docs/28 §4): a folder with manifest.json, content.json and images/.
  *
  * content.json is the entry tree with every value made portable, so it can be installed on any site:
@@ -41,7 +41,7 @@ final class PackageWriter
     private string $dir = '';
 
     /**
-     * @param Entry $root a Container (builderContainer) or an entry of the builderSaved / customCards sections
+     * @param Entry $root a Container (builderContainer) or an entry of the builderSaved / customCards / entryTemplates sections
      * @return array the manifest written
      */
     public function write(Entry $root, string $dir, string $handle, array $meta = []): array
@@ -63,13 +63,15 @@ final class PackageWriter
         $this->images = $this->elements = $this->requires = $this->leftOut = [];
 
         $section = $root->getSection()?->handle;
-        $type = $section === 'customCards' ? 'card' : 'section';
-        // A Saved Section / Custom Card: its rows; a Container on a page: itself
-        $rows = $section ? $this->children($root, 'builderSavedRow') : [$root];
+        $type = array_search($section, LibraryFolder::INSTALL_SECTIONS, true) ?: 'section';
+        $rowField = LibraryFolder::ROW_FIELDS[$type];
+        // A Saved Section / Custom Card / Entry template: its rows; a Container on a page: itself
+        $rows = $section ? $this->children($root, $rowField) : [$root];
         $content = [
             'format' => self::FORMAT,
             'title' => $meta['title'] ?? (string) $root->title,
-            'fields' => $section === 'customCards' ? $this->fields($root, ['builderSavedRow']) : [],
+            // A card's own fields, an Entry template's "Template for"
+            'fields' => $section && $type !== 'section' ? $this->fields($root, [$rowField]) : [],
             'rows' => array_map(fn (Entry $row) => $this->node($row, 0), $rows),
         ];
 

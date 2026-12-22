@@ -8,9 +8,7 @@ use site7\studio\records\PackageInstalledFileRecord;
 /**
  * Tracks the baseline checksum of every file a package has actually written
  * onto this site's disk (Step 5 - Installed-File Baseline) - pure
- * persistence, no comparison/diff logic of its own, the same separation
- * InstalledStarterKitTrackingService already establishes for whole-Blueprint
- * baselines (see that class's own docblock). This is the "baseline" side of
+ * persistence, no comparison/diff logic of its own. This is the "baseline" side of
  * the baseline/live/incoming three-way comparison a later update/conflict
  * check (Step 6) will read, not that comparison itself.
  */

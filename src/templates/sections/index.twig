@@ -1,13 +1,13 @@
 {#
- # Library → Sections / Cards (Site7 Engine docs/28 §7): the section library's packages.
+ # Library → Sections / Cards / Templates (Site7 Engine docs/28 §7): the section library's packages.
  #}
 {% extends "_layouts/cp" %}
-{% set title = type == 'card' ? 'Cards'|t('site7-studio') : 'Sections'|t('site7-studio') %}
+{% set title = {card: 'Cards'|t('site7-studio'), template: 'Templates'|t('site7-studio')}[type] ?? 'Sections'|t('site7-studio') %}
 {% set selectedSubnavItem = "library" %}
 
 {% block sidebar %}
     {% include "site7-studio/_components/sidebar" with {
-        selectedItem: type == 'card' ? 'cards' : 'sections'
+        selectedItem: {card: 'cards', template: 'templates'}[type] ?? 'sections'
     } only %}
 {% endblock %}
 
@@ -60,6 +60,10 @@
                                         {{ package.title }}
                                     {% endif %}
                                 </div>
+                                {% if package.for %}
+                                    {% set forSection = craft.app.entries.getSectionByHandle(package.for) %}
+                                    <p class="card-subtitle">{{ 'For {name} entries'|t('site7-studio', {name: forSection ? forSection.name : package.for}) }}</p>
+                                {% endif %}
                                 <p class="light card-subtitle">{{ lib.elementList(package.elements) }}</p>
                                 {% if package.description %}<p>{{ package.description }}</p>{% endif %}
                                 {% if package.off|length and not package.entry %}
@@ -96,7 +100,7 @@
         </ul>
     {% else %}
         {% include "site7-studio/_components/empty-state" with {
-            message: q ? 'Nothing matches your search.' : (type == 'card' ? 'No cards in the library yet.' : 'No sections in the library yet.'),
+            message: q ? 'Nothing matches your search.' : ({card: 'No cards in the library yet.', template: 'No Entry templates in the library yet.'}[type] ?? 'No sections in the library yet.'),
             subtext: q or not craft.app.config.general.devMode ? null : 'The library folder is ' ~ path ~ '.',
             icon: '🔍'
         } only %}

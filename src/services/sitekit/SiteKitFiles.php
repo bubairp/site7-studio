@@ -3,8 +3,8 @@
 namespace site7\studio\services\sitekit;
 
 /**
- * Pure helpers behind SiteKitBuilder/SiteKitInstaller (docs/48_FULL_SITE_KIT.md),
- * kept free of Craft so they're unit-testable.
+ * Pure helpers behind the Theme build/install (SiteKitInstaller, ThemeBuilder,
+ * SiteKitContent), kept free of Craft so they're unit-testable.
  */
 class SiteKitFiles
 {

@@ -79,9 +79,6 @@ class TrackingSnapshot extends Component
     /** site7_packages columns discovery reads from manifest.json: the Library wins. */
     private const MANIFEST_COLUMNS = ['name', 'handle', 'type', 'version', 'author', 'description', 'category', 'tags'];
 
-    /** Statuses that mean "on this site". */
-    private const ON_SITE = ['installed', 'enabled', 'disabled'];
-
     public static function directory(): string
     {
         return Craft::getAlias('@storage') . '/site7-studio';
@@ -103,27 +100,6 @@ class TrackingSnapshot extends Component
             fn($key) => !str_starts_with((string)$key, 'commerce') && $key !== 'defaultPackage',
             ARRAY_FILTER_USE_KEY
         );
-    }
-
-    /**
-     * The status a restored Section package gets, given how much of it this
-     * site still has: none of its block types → 'available' (install it
-     * again), not on the page builder any more → 'installed' (Enable links
-     * it). $linked is null when there's no page builder to check.
-     */
-    public static function checkedSectionStatus(string $status, int $blocks, int $blocksOnSite, ?bool $linked): string
-    {
-        if (!in_array($status, self::ON_SITE, true)) {
-            return $status;
-        }
-        if ($blocks > 0 && $blocksOnSite === 0) {
-            return 'available';
-        }
-        if ($status === 'enabled' && $linked === false) {
-            return 'installed';
-        }
-
-        return $status;
     }
 
     // ------------------------------------------------------------- write
@@ -371,7 +347,6 @@ class TrackingSnapshot extends Component
         $db = Craft::$app->getDb();
         $packageManager = Site7Studio::getInstance()->packageManager;
         $packageManager->discoverPackages();
-        $linked = $matrixField ? array_map(fn($entryType) => $entryType->handle, $matrixField->getEntryTypes()) : null;
 
         /** @var array<string, array<int, int>> parent table => old id => new id */
         $ids = ['site7_packages' => [], 'site7_shared_resources' => []];
@@ -389,7 +364,7 @@ class TrackingSnapshot extends Component
                 unset($row['id']);
 
                 if ($table === 'site7_packages') {
-                    $newId = $this->restorePackage($row, $columns, $linked, $report);
+                    $newId = $this->restorePackage($row, $columns, $report);
                     if ($newId !== null) {
                         $ids[$table][$oldId] = $newId;
                     }
@@ -441,7 +416,7 @@ class TrackingSnapshot extends Component
      *
      * @return int|null the package's id on this site
      */
-    private function restorePackage(array $row, array $columns, ?array $linked, array &$report): ?int
+    private function restorePackage(array $row, array $columns, array &$report): ?int
     {
         $packageManager = Site7Studio::getInstance()->packageManager;
         $handle = (string)($row['handle'] ?? '');
@@ -460,16 +435,6 @@ class TrackingSnapshot extends Component
         }
 
         $status = (string)($row['status'] ?? 'available');
-        if ($record->type === 'section' && in_array($status, self::ON_SITE, true)) {
-            $blocks = $packageManager->sectionBlockHandles($handle);
-            $entries = Craft::$app->getEntries();
-            $onSite = array_values(array_filter($blocks, fn($block) => $entries->getEntryTypeByHandle($block) !== null));
-            $checked = self::checkedSectionStatus($status, count($blocks), count($onSite), $linked === null ? null : (bool)array_intersect($onSite, $linked));
-            if ($checked !== $status) {
-                $report['flags'][] = "{$handle}: was {$status}, restored as {$checked} - " . ($checked === 'available' ? 'its block type is not on this site any more.' : 'its block is not on the page builder any more.');
-            }
-            $status = $checked;
-        }
 
         $update = array_diff_key($row, array_flip(array_merge(self::MANIFEST_COLUMNS, self::EXCLUDED_PACKAGE_COLUMNS, ['dateUpdated'])));
         $update['status'] = $status;

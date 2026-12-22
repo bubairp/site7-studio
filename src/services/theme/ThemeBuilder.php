@@ -14,15 +14,15 @@ use site7\studio\Site7Studio;
 /**
  * Builds a Theme package from this site (docs/49_THEME_PACKAGE.md): the
  * site's structure, code, frontend and settings content - everything a
- * fresh install needs before Section, Template and Starter Kit packages -
+ * fresh install needs, the page builder's Container and elements included -
  * as a Library package in packages/<handle>/:
  *
  *   manifest.json   type "theme"
  *   theme.json      Craft version, plugins, settings sections, env keys, path repositories
- *   schema.json     structure (ThemeSchemaService), page-builder field without its blocks
+ *   schema.json     structure (ThemeSchemaService), page-builder field with its elements
  *   plugins.json    plugin project config (settings) and CP element sources
- *   files/          composer.json/lock, templates (minus Section packages' block
- *                   templates), modules, frontend, web/assets, config files
+ *   files/          composer.json/lock, templates, modules, frontend, web/assets,
+ *                   config files
  *   content/        entries of the settings singles (Singles without URLs:
  *                   header, footer, general...) with their nested entries and assets
  *
@@ -37,6 +37,12 @@ class ThemeBuilder extends Component
 
     /** Plugin data that is site configuration rather than page content. */
     public const SETTINGS_PLUGIN_TABLES = ['wheelform_forms', 'wheelform_form_fields'];
+
+    /**
+     * Plugin data a new site gets once, at install, and a Theme update leaves alone: the menus (their names and
+     * handles, which the header and footer name; not their items, which point at this site's pages).
+     */
+    public const INSTALL_PLUGIN_TABLES = ['simplerpmenu'];
 
     /**
      * @param string[]|null $baseSections handles of the sections every site
@@ -93,24 +99,11 @@ class ThemeBuilder extends Component
             'elementSources' => $projectConfig->get('elementSources'),
         ]));
 
-        // Code: block templates belong to their Section packages.
-        $blockTemplates = [];
-        $entries = Craft::$app->getEntries();
-        foreach ($schema['pageBuilderEntryTypes'] as $uid) {
-            if ($entryType = $entries->getEntryTypeByUid($uid)) {
-                $blockTemplates["_blocks/{$entryType->handle}.twig"] = true;
-            }
-        }
+        // Code: every template, the Container's and the elements' included.
         foreach (SiteKitFiles::CODE_DIRECTORIES as $directory) {
             if (is_dir("{$root}/{$directory}")) {
                 FileHelper::copyDirectory("{$root}/{$directory}", "{$dir}/files/{$directory}", [
-                    'filter' => function(string $path) use ($root, $directory, $blockTemplates) {
-                        if (in_array(basename($path), SiteKitFiles::EXCLUDED_DIRECTORY_NAMES, true)) {
-                            return false;
-                        }
-                        $relative = ltrim(str_replace('\\', '/', substr($path, strlen("{$root}/templates"))), '/');
-                        return !($directory === 'templates' && isset($blockTemplates[$relative])) ? null : false;
-                    },
+                    'filter' => fn(string $path) => in_array(basename($path), SiteKitFiles::EXCLUDED_DIRECTORY_NAMES, true) ? false : null,
                 ]);
             }
         }
@@ -120,11 +113,6 @@ class ThemeBuilder extends Component
         if ($builtFrontend !== null) {
             FileHelper::copyDirectory("{$root}/{$builtFrontend}", "{$dir}/files/{$builtFrontend}");
         }
-        // The Tailwind classes of every Library block, with the @source line
-        // in the copied app.css, so a customer's `npm run build` keeps the
-        // styles of blocks it hasn't installed yet (docs/59). Only the
-        // Theme's copy changes; this site's own frontend/ is left alone.
-        TailwindSafelist::merge("{$dir}/files", TailwindSafelist::libraryClasses());
         // Config files, except site7-studio.php: it holds this install's own
         // Commerce24 connection and trusted signing keys.
         $configFiles = [];
@@ -164,7 +152,7 @@ class ThemeBuilder extends Component
 
         // Settings and data content: sections without URLs (header, footer,
         // pricing plans, colour options...), except sections visitors post
-        // into (reviews) - that's demo content for a Starter Kit.
+        // into (reviews).
         $visitorSections = self::visitorSectionUids($projectConfig->get('plugins.guest-entries.settings') ?? []);
         $settingsSections = [];
         foreach ($projectConfig->get('sections') ?? [] as $uid => $section) {
@@ -176,10 +164,9 @@ class ThemeBuilder extends Component
                 $settingsSections[$uid] = $section['handle'];
             }
         }
-        // Forms are site settings; menus point at pages, so they come with
-        // the Starter Kit's content instead.
+        // Forms are site settings; menus point at pages, so they stay out.
         $siteKitContent = new SiteKitContent();
-        $content = $siteKitContent->exportToDir($dir, array_keys($settingsSections), self::SETTINGS_PLUGIN_TABLES);
+        $content = $siteKitContent->exportToDir($dir, array_keys($settingsSections), [...self::SETTINGS_PLUGIN_TABLES, ...self::INSTALL_PLUGIN_TABLES]);
         // content/ keeps every section's settings content, so a Theme update
         // compares like with like; a fresh install imports the base part
         // (baseContentIds) and each optional section's part when it's added.
@@ -221,7 +208,7 @@ class ThemeBuilder extends Component
             'type' => 'theme',
             'version' => $version,
             'author' => Craft::$app->getUser()->getIdentity()?->friendlyName ?? 'Site7',
-            'description' => "Structure, templates, frontend and settings of {$name}: " . count($schema['items']) . ' structure items, ' . count($pluginConfigs) . ' plugins. Blocks come as Section packages.',
+            'description' => "Structure, templates, frontend and settings of {$name}: " . count($schema['items']) . ' structure items, ' . count($pluginConfigs) . ' plugins. Pages are built with its elements.',
             'pricingType' => $pricingType,
         ] + self::studioRequirement()));
         file_put_contents("{$dir}/README.md", "# {$name}\n\nTheme package built with `site7-studio/theme/build`. See docs/49_THEME_PACKAGE.md.\n");

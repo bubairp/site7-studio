@@ -5,10 +5,8 @@ namespace site7\studio\interfaces;
 use site7\studio\models\marketplace\PackageBundleManifest;
 
 /**
- * Where a built .s7pkg can be published to - Local Repository today, a
- * future Private/Commerce24/Enterprise repository tomorrow, registered with
- * RepositoryManagerService exactly the way MarketplaceService::registerRepository()
- * already works for install-side sources.
+ * Where a built .s7pkg can be published to. Commerce24PublishTarget is the
+ * one implementation; LibraryDistribution uses it for `library/publish`.
  *
  * Named PackagePublishTargetInterface rather than the generic "RepositoryInterface"
  * on purpose: this codebase already has two other things a bare "Repository"
@@ -19,9 +17,7 @@ use site7\studio\models\marketplace\PackageBundleManifest;
  * all). Deliberately a sibling interface, not an extension of
  * MarketplaceRepositoryInterface - a read-only future "official curated
  * marketplace, browse-only" source shouldn't be forced to fake publish
- * support just to implement one interface. A single class (e.g. a future
- * "Local Repository" implementation) can implement both where that's
- * genuinely true, as this phase's LocalPublishTarget does.
+ * support just to implement one interface.
  */
 interface PackagePublishTargetInterface
 {

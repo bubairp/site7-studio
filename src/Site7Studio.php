@@ -13,8 +13,6 @@ use site7\studio\providers\CommerceServiceProvider;
 use site7\studio\providers\CoreServiceProvider;
 use site7\studio\providers\CpServiceProvider;
 use site7\studio\providers\EventServiceProvider;
-use site7\studio\providers\ImportServiceProvider;
-use site7\studio\providers\LibraryServiceProvider;
 use site7\studio\providers\PublishingServiceProvider;
 
 /**
@@ -23,8 +21,6 @@ use site7\studio\providers\PublishingServiceProvider;
  * @method static Site7Studio getInstance()
  * @method Settings getSettings()
  * @property-read \site7\studio\services\PackageManagerService $packageManager
- * @property-read \site7\studio\services\CraftResourceService $craftResourceGenerator
- * @property-read \site7\studio\services\PackageUsageService $packageUsage
  * @property-read \site7\studio\services\MarketplaceService $marketplace
  * @property-read \site7\studio\services\commerce\CommerceClient $commerceClient
  * @property-read \site7\studio\services\commerce\LicenseService $license
@@ -34,54 +30,13 @@ use site7\studio\providers\PublishingServiceProvider;
  * @property-read \site7\studio\services\commerce\DownloadService $downloads
  * @property-read \site7\studio\services\commerce\UpdateService $updates
  * @property-read \site7\studio\services\commerce\FeatureGateService $featureGate
- * @property-read \site7\studio\services\publishing\PackageBuilderService $packageBuilder
- * @property-read \site7\studio\services\publishing\PublishValidatorService $publishValidator
- * @property-read \site7\studio\services\publishing\RepositoryManagerService $repositoryManager
  * @property-read \site7\studio\services\publishing\VersionManagerService $versionManager
  * @property-read \site7\studio\services\publishing\PublishHistoryService $publishHistory
  * @property-read \site7\studio\interfaces\PackageSignerInterface $packageSigner
- * @property-read \site7\studio\services\publishing\PackagePublisherService $publisher
- * @property-read \site7\studio\services\publishing\PackageRollbackService $packageRollback
- * @property-read \site7\studio\services\import\ResourceAnalyzerService $resourceAnalyzer
- * @property-read \site7\studio\services\import\ResourceImportValidator $resourceImportValidator
- * @property-read \site7\studio\services\import\MatrixEntryTypeImportService $matrixEntryTypeImporter
- * @property-read \site7\studio\services\import\CraftSectionImportService $craftSectionImporter
- * @property-read \site7\studio\services\import\PageImportService $pageImporter
- * @property-read \site7\studio\services\import\WebsiteImportService $websiteImporter
- * @property-read \site7\studio\services\SharedResourceRegistryService $sharedResourceRegistry
- * @property-read \site7\studio\services\SharedResourceUsageService $sharedResourceUsage
- * @property-read \site7\studio\services\DependencyResolverService $dependencyResolver
- * @property-read \site7\studio\services\import\ResourceClassifierService $resourceClassifier
- * @property-read \site7\studio\services\import\CraftResourceDiscoveryService $craftResourceDiscovery
- * @property-read \site7\studio\services\CraftResourceScanner $craftResourceScanner
- * @property-read \site7\studio\services\CraftResourceRegistry $craftResourceRegistry
- * @property-read \site7\studio\services\PlatformConfigService $platformConfig
- * @property-read \site7\studio\services\FrontendToolingScanner $frontendToolingScanner
- * @property-read \site7\studio\services\ComposerDependencyScanner $composerDependencyScanner
- * @property-read \site7\studio\services\ProjectBuilder $projectBuilder
- * @property-read \site7\studio\services\DependencyAnalyzer $dependencyAnalyzer
- * @property-read \site7\studio\services\BlueprintBuilder $blueprintBuilder
- * @property-read \site7\studio\services\StarterKitBuilder $starterKitBuilder
- * @property-read \site7\studio\services\sitekit\SiteKitBuilder $siteKitBuilder
  * @property-read \site7\studio\services\sitekit\SiteKitContent $siteKitContent
- * @property-read \site7\studio\services\sitekit\SiteKitInstaller $siteKitInstaller
- * @property-read \site7\studio\services\sitekit\SiteKitJobs $siteKitJobs
- * @property-read \site7\studio\services\installation\InstallationPlanner $installationPlanner
- * @property-read \site7\studio\services\installation\InstallationValidator $installationValidator
- * @property-read \site7\studio\services\installation\InstallationExecutor $installationExecutor
- * @property-read \site7\studio\services\installation\InstallationSessionService $installationSessions
- * @property-read \site7\studio\services\installation\InstallationStageRunner $installationStageRunner
- * @property-read \site7\studio\services\installation\InstallationOrchestratorService $installationOrchestrator
- * @property-read \site7\studio\services\installation\StarterKitCatalogService $starterKitCatalog
- * @property-read \site7\studio\services\synchronization\InstalledStarterKitTrackingService $installedStarterKits
+ * @property-read \site7\studio\services\support\CommandJobs $commandJobs
  * @property-read \site7\studio\services\synchronization\InstalledFileBaselineService $installedFileBaseline
  * @property-read \site7\studio\services\synchronization\PackageUpdatePlanner $packageUpdatePlanner
- * @property-read \site7\studio\services\synchronization\SynchronizationHistoryService $synchronizationHistory
- * @property-read \site7\studio\services\synchronization\SynchronizationPlanner $synchronizationPlanner
- * @property-read \site7\studio\services\synchronization\SynchronizationValidator $synchronizationValidator
- * @property-read \site7\studio\services\synchronization\SynchronizationOrchestratorService $synchronizationOrchestrator
- * @property-read \site7\studio\services\synchronization\SynchronizationSessionService $synchronizationSessions
- * @property-read \site7\studio\services\synchronization\UpdateCatalogService $updateCatalog
  */
 class Site7Studio extends Plugin
 {
@@ -211,11 +166,7 @@ class Site7Studio extends Plugin
     }
 
     /**
-     * Gates Package Authoring (the New Package wizard and Package Editor -
-     * create/edit/delete for Sections, Templates, and Starter Kits) to
-     * Craft's own Dev Mode. "Save as Template" and managing a
-     * Template you personally captured that way stay available regardless
-     * - see PackageAuthoringController and PackageActionController::actionDelete().
+     * Craft's own Dev Mode (shown on the Settings screen).
      */
     public static function isDevMode(): bool
     {
@@ -231,8 +182,6 @@ class Site7Studio extends Plugin
             new CoreServiceProvider(),
             new EventServiceProvider(),
             new CpServiceProvider(),
-            new LibraryServiceProvider(),
-            new ImportServiceProvider(),
             new CommerceServiceProvider(),
             new PublishingServiceProvider(),
         ];
@@ -282,44 +231,23 @@ class Site7Studio extends Plugin
                 $event->rules['site7-studio'] = 'site7-studio/section-library/index';
                 // The section library (docs/28): sections and cards built with elements
                 $event->rules['site7-studio/sections'] = 'site7-studio/section-library/index';
-                $event->rules['site7-studio/sections/<type:section|card>/<handle:[a-z0-9\-]+>/image'] = 'site7-studio/section-library/image';
+                $event->rules['site7-studio/sections/<type:section|card|template>/<handle:[a-z0-9\-]+>/image'] = 'site7-studio/section-library/image';
                 // Without this explicit rule, Craft's CP falls back to
                 // rendering templates/settings.twig directly (since a matching
                 // template file exists), bypassing SettingsController
                 // entirely - a pre-existing gap that only mattered once this
                 // template needed controller-supplied data (the Commerce tab).
                 $event->rules['site7-studio/settings'] = 'site7-studio/settings/index';
-                // The Setup screen is gone: the page builder is a setting
-                // (Settings > General), which a Starter Kit fills in.
-                $event->rules['site7-studio/setup'] = 'site7-studio/settings/index';
-                // The old package browser (Old blocks, Templates, Starter Kits) is gone: its address opens the Library
+                // The Library's address opens Sections (the old package browser is gone)
                 $event->rules['site7-studio/library'] = 'site7-studio/section-library/index';
                 $event->rules['site7-studio/elements'] = 'site7-studio/elements/index';
-                // A package's page (the theme, a design, the hero banner's looks); Install and Updates link here
-                $event->rules['site7-studio/library/package/<handle:[\w\-]+>'] = 'site7-studio/library/package';
-                $event->rules['site7-studio/library/package/<handle:[\w\-]+>/preview'] = 'site7-studio/library/preview';
-                $event->rules['site7-studio/library/package/<handle:[\w\-]+>/render-preview'] = 'site7-studio/library/render-preview';
-                $event->rules['site7-studio/library/package/<handle:[\w\-]+>/preview-image'] = 'site7-studio/library/preview-image';
-                $event->rules['site7-studio/packages/<handle:[\w\-]+>/publish'] = 'site7-studio/package-publisher/wizard';
-                $event->rules['site7-studio/publishing'] = 'site7-studio/package-publisher/index';
                 $event->rules['site7-studio/commerce'] = 'site7-studio/commerce/index';
-                // Fresh-Install Setup Wizard (Phase 7) - only Step 1's own
-                // navigational GET route needs an explicit rule; every other
-                // wizard action is POST/AJAX reached via the "action" hidden
-                // form field or fetch() body param, same convention as
-                // PackageActionController. Not in the sidebar while the Starter
-                // Kits are built from the old blocks (they come back built with elements).
-                $event->rules['site7-studio/install'] = 'site7-studio/install-wizard/index';
-                $event->rules['site7-studio/install/preview/<sessionUid:[\w-]+>'] = 'site7-studio/install-wizard/preview';
-                $event->rules['site7-studio/install/summary/<sessionUid:[\w-]+>'] = 'site7-studio/install-wizard/summary';
-                // Synchronization & Update Engine (Phase 8) - same convention as Phase 7's wizard above.
-                $event->rules['site7-studio/update'] = 'site7-studio/update-wizard/index';
+                // Library updates: the Theme and designs (docs/53)
+                $event->rules['site7-studio/update'] = 'site7-studio/updates/index';
                 // Switchable designs (docs/60 §4c); POST actions use the action param.
                 $event->rules['site7-studio/appearance'] = 'site7-studio/appearance/index';
-                $event->rules['site7-studio/update/summary/<sessionUid:[\w-]+>'] = 'site7-studio/update-wizard/summary';
-                // Full Site Kit (docs/48 §11) - POST actions use the action param.
-                $event->rules['site7-studio/site-kits'] = 'site7-studio/site-kits/index';
-                $event->rules['site7-studio/site-kits/job/<id:[\w\-]+>'] = 'site7-studio/site-kits/job';
+                // A background command's live log (Design and Library updates)
+                $event->rules['site7-studio/jobs/<id:[\w\-]+>'] = 'site7-studio/jobs/view';
             }
         );
     }

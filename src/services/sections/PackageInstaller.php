@@ -16,7 +16,7 @@ use site7\studio\services\elements\ElementSwitch;
 
 /**
  * Installs a library package (PackageWriter's folder) on this site (Site7 Engine docs/28 §4): a section becomes
- * a Saved Section entry, a card a Custom Card entry. Pictures go to the "Library" folder of the first volume, once
+ * a Saved Section entry, a card a Custom Card entry, a template an Entry template (switched off). Pictures go to the "Library" folder of the first volume, once
  * each (same file, same asset); related entries are found by section + slug, forms by name. What can't be found
  * is left empty and listed in the result's to-do. Each install makes a new entry; nothing on the site is changed.
  */
@@ -71,7 +71,11 @@ final class PackageInstaller
         $this->assets = [];
         $content = Json::decode((string) file_get_contents($this->dir . '/content.json'));
 
-        $sectionHandle = ($manifest['type'] ?? 'section') === 'card' ? 'customCards' : 'builderSaved';
+        $kind = (string) ($manifest['type'] ?? 'section');
+        if (!isset(LibraryFolder::INSTALL_SECTIONS[$kind])) {
+            throw new \RuntimeException("Unknown package type “{$kind}”.");
+        }
+        $sectionHandle = LibraryFolder::INSTALL_SECTIONS[$kind];
         $section = Craft::$app->getEntries()->getSectionByHandle($sectionHandle)
             ?? throw new \RuntimeException("This site has no $sectionHandle section.");
         $type = $section->getEntryTypes()[0];
@@ -84,14 +88,23 @@ final class PackageInstaller
         // The slug is the package handle: that is how the Library knows it is installed
         $handle = (string) ($manifest['handle'] ?? '');
         if (LibraryFolder::validHandle($handle)) {
-            if (LibraryFolder::installed($manifest['type'] ?? 'section', $handle)) {
+            if (LibraryFolder::installed($kind, $handle)) {
                 throw new \RuntimeException("“{$entry->title}” is installed already.");
             }
             $entry->slug = $handle;
         }
         $values = $this->values($type, $content['fields'] ?? []);
-        $values['builderSavedRow'] = $this->list($content['rows'] ?? []);
+        $values[LibraryFolder::ROW_FIELDS[$kind]] = $this->list($content['rows'] ?? []);
         $entry->setFieldValues($values);
+        if ($kind === 'template') {
+            // Off until someone checks it: an Entry template that is on is used for every entry of its kind
+            $entry->enabled = false;
+            $for = (string) ($content['fields']['templateFor'] ?? '');
+            if ($for !== '' && !Craft::$app->getEntries()->getSectionByHandle($for)) {
+                $this->todo[] = "This site has no “{$for}” section yet: the template waits for it.";
+            }
+            $this->todo[] = 'It is installed switched off: check it, then switch it on.';
+        }
 
         if (!Craft::$app->getElements()->saveElement($entry)) {
             throw new \RuntimeException('Couldn’t save the entry: ' . implode(' ', $entry->getFirstErrors()));

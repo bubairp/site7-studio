@@ -86,7 +86,7 @@ class PackageService extends Component implements PackageProviderInterface
     {
         $entitlements = $this->getEntitlements();
         // Commerce24's lists include what a bought or plan package requires
-        // (a pack's pages and their blocks, Commerce24 Entitlements::closure()).
+        // (Commerce24 Entitlements::closure()).
         if (in_array($handle, $entitlements['purchased'] ?? [], true)
             || in_array($handle, $entitlements['free'] ?? [], true)
             || in_array($handle, $entitlements['premium'] ?? [], true)) {
@@ -203,8 +203,7 @@ class PackageService extends Component implements PackageProviderInterface
             // a package the developer authored locally and never listed
             // with Commerce24 at all isn't "premium," it's just theirs, and
             // plan changes have no opinion on it.
-            // A paid package is managed even when no plan names it: a pack's
-            // pages come with the pack, so they go when the pack does.
+            // A paid package is managed even when no plan names it.
             if (!in_array($record->handle, $managedHandles, true)
                 && ($record->creatorId !== null || !$this->isPaidPackage($record))) {
                 continue;
@@ -297,8 +296,8 @@ class PackageService extends Component implements PackageProviderInterface
         if (!$this->isEligibleForRemoval($handle)) {
             throw new \Exception("'{$handle}' is not past its grace period yet.");
         }
-        // A Theme or Starter Kit set up this site: it stays (disabled, so no
-        // updates), and what it brought keeps not counting as extra packages.
+        // The Theme set up this site: it stays (disabled, so no updates), and
+        // keeps not counting as an extra package.
         if (Site7Studio::getInstance()->packageManager->setsUpTheSite($handle)) {
             throw new \Exception("'{$handle}' set up this site, so it stays installed. It gets no updates until your plan includes it again.");
         }
@@ -331,9 +330,11 @@ class PackageService extends Component implements PackageProviderInterface
         $packageManager = Site7Studio::getInstance()->packageManager;
         $distribution = new LibraryDistribution();
         $entry = $distribution->catalog()[$handle] ?? [];
-        $isPack = $packageManager->isPack($handle) || !empty($entry['metadata']['library']['pack']);
-        if (!$isPack && ($packageManager->setsUpTheSite($handle) || in_array($entry['type'] ?? null, ['theme', 'starter-kit'], true))) {
-            throw new \Exception("'{$handle}' sets up the whole site: install it from Site7 Studio → Install.");
+        if ($packageManager->setsUpTheSite($handle) || ($entry['type'] ?? null) === 'theme') {
+            throw new \Exception("'{$handle}' sets up the whole site: install it with php craft site7-studio/theme/install.");
+        }
+        if (!in_array($entry['type'] ?? $packageManager->getPackageByHandle($handle)?->type, ['design', null], true)) {
+            throw new \Exception("'{$handle}' is not a design: only the Theme and designs install from the Library.");
         }
         if (!$packageManager->getPackagePath($handle) && ($errors = $distribution->downloadWithRequirements($handle))) {
             throw new \Exception('Download from Commerce24 failed: ' . implode(' ', $errors));
@@ -384,31 +385,17 @@ class PackageService extends Component implements PackageProviderInterface
     }
 
     /**
-     * The packages this site's Starter Kit brought: the kit, its Theme, its
-     * pages and their blocks (from the local manifests' requires). They
-     * don't count toward the plan's package limit.
+     * The Theme that set up this site. It doesn't count toward the plan's
+     * package limit.
      *
      * @return array<string, true>
      */
-    public function kitPackageHandles(): array
+    public function siteSetupHandles(): array
     {
-        $packageManager = Site7Studio::getInstance()->packageManager;
-        $records = $packageManager->getAllPackages();
-        $local = [];
-        foreach ($records as $record) {
-            $local[$record->handle] = ['requires' => (array)($record->getManifest()?->requires ?? [])];
-        }
         $handles = [];
-        foreach ($records as $record) {
-            // A page pack's pages count as the pack while it's enabled; a
-            // pack the plan no longer includes is disabled and its pages count.
-            $isKit = $record->type === 'starter-kit' && $packageManager->setsUpTheSite($record->handle)
-                && \site7\studio\services\PackageManagerService::hasSetUpTheSite($record);
-            $isPack = $record->type === 'starter-kit' && $record->status === 'enabled' && $packageManager->isPack($record->handle);
-            if ($isKit || $isPack) {
-                foreach (LibraryDistribution::closure($record->handle, $local)['handles'] as $handle) {
-                    $handles[$handle] = true;
-                }
+        foreach (Site7Studio::getInstance()->packageManager->getAllPackages() as $record) {
+            if ($record->type === 'theme' && \site7\studio\services\PackageManagerService::hasSetUpTheSite($record)) {
+                $handles[$record->handle] = true;
             }
         }
 
@@ -416,16 +403,16 @@ class PackageService extends Component implements PackageProviderInterface
     }
 
     /**
-     * Packages installed beyond the Starter Kit, against the plan's
-     * packageLimit (null = unlimited). Not counted: what the kit brought,
-     * pages this site saved as its own Templates, and packages a plan change
-     * disabled (they can't be used until the plan includes them again).
+     * Packages installed beyond the Theme, against the plan's packageLimit
+     * (null = unlimited). Not counted: the Theme that set up the site,
+     * packages made on this site, and packages a plan change disabled (they
+     * can't be used until the plan includes them again).
      *
      * @return array{used: int, limit: int|null}
      */
     public function extraPackageUsage(): array
     {
-        $kit = $this->kitPackageHandles();
+        $kit = $this->siteSetupHandles();
         $used = 0;
         foreach (Site7Studio::getInstance()->packageManager->getAllPackages() as $record) {
             if ($record->status !== 'available' && !isset($kit[$record->handle]) && $record->creatorId === null
@@ -439,8 +426,8 @@ class PackageService extends Component implements PackageProviderInterface
 
     /**
      * Refuses a new install that would take the site past its plan's package
-     * limit. Reinstalling something already installed, the kit's own
-     * packages and this site's own Templates never count.
+     * limit. Reinstalling something already installed, the Theme and this
+     * site's own packages never count.
      *
      * @throws \Exception
      */
@@ -450,14 +437,14 @@ class PackageService extends Component implements PackageProviderInterface
             return;
         }
         $record = Site7Studio::getInstance()->packageManager->getPackageByHandle($handle);
-        if (($record && ($record->status !== 'available' || $record->creatorId !== null)) || isset($this->kitPackageHandles()[$handle])) {
+        if (($record && ($record->status !== 'available' || $record->creatorId !== null)) || isset($this->siteSetupHandles()[$handle])) {
             return;
         }
         ['used' => $used, 'limit' => $limit] = $this->extraPackageUsage();
         if ($limit !== null && $used >= $limit) {
             throw new \Exception($limit === 0
-                ? "Your plan doesn't include packages beyond your Starter Kit. Upgrade your plan to add '{$handle}'."
-                : "Your plan includes {$limit} " . ($limit === 1 ? 'package' : 'packages') . " beyond your Starter Kit, and all are in use. Remove one, or upgrade your plan to add '{$handle}'.");
+                ? "Your plan doesn't include packages beyond your Theme. Upgrade your plan to add '{$handle}'."
+                : "Your plan includes {$limit} " . ($limit === 1 ? 'package' : 'packages') . " beyond your Theme, and all are in use. Remove one, or upgrade your plan to add '{$handle}'.");
         }
     }
 

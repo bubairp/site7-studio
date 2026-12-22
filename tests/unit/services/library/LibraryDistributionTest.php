@@ -12,36 +12,37 @@ class LibraryDistributionTest extends Unit
     private function catalog(): array
     {
         return [
-            'kit' => ['handle' => 'kit', 'requires' => ['themes' => ['theme'], 'templates' => ['template-home', 'template-contact']]],
+            'design-a' => ['handle' => 'design-a', 'requires' => ['themes' => ['theme']]],
+            'design-b' => ['handle' => 'design-b', 'requires' => ['themes' => ['theme']]],
             'theme' => ['handle' => 'theme', 'requires' => []],
-            'template-home' => ['handle' => 'template-home', 'requires' => ['themes' => ['theme'], 'sections' => ['hero', 'faq']]],
-            'template-contact' => ['handle' => 'template-contact', 'requires' => ['themes' => ['theme'], 'sections' => ['hero']]],
-            'hero' => ['handle' => 'hero'],
-            'faq' => ['handle' => 'faq'],
             'unrelated' => ['handle' => 'unrelated'],
         ];
     }
 
-    public function testAKitNeedsItsThemeTemplatesAndTheirBlocksOnce(): void
+    public function testADesignNeedsItsThemeOnce(): void
     {
-        $closure = LibraryDistribution::closure('kit', $this->catalog());
+        $closure = LibraryDistribution::closure('design-a', $this->catalog());
 
-        $this->assertEqualsCanonicalizing(['kit', 'theme', 'template-home', 'template-contact', 'hero', 'faq'], $closure['handles']);
+        $this->assertEqualsCanonicalizing(['design-a', 'theme'], $closure['handles']);
         $this->assertSame([], $closure['missing']);
     }
 
     public function testRequirementsMissingFromTheCatalogAreReported(): void
     {
         $catalog = $this->catalog();
-        unset($catalog['faq']);
+        unset($catalog['theme']);
 
-        $this->assertSame(['faq'], LibraryDistribution::closure('kit', $catalog)['missing']);
+        $this->assertSame(['theme'], LibraryDistribution::closure('design-a', $catalog)['missing']);
     }
 
     public function testRequiresKeysThatAreNotPackagesAreIgnored(): void
     {
-        $catalog = ['page' => ['handle' => 'page', 'requires' => ['craftVersion' => ['5.10.8.1'], 'sections' => ['hero']]], 'hero' => ['handle' => 'hero']];
+        $catalog = [
+            'design' => ['handle' => 'design', 'requires' => ['craftVersion' => ['5.10.8.1'], 'sections' => ['hero'], 'themes' => ['theme']]],
+            'theme' => ['handle' => 'theme'],
+            'hero' => ['handle' => 'hero'],
+        ];
 
-        $this->assertSame(['page', 'hero'], LibraryDistribution::closure('page', $catalog)['handles']);
+        $this->assertSame(['design', 'theme'], LibraryDistribution::closure('design', $catalog)['handles']);
     }
 }

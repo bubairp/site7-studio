@@ -44,13 +44,9 @@ class PackageBundleManifest extends Model
     public array $packages = [];
 
     /**
-     * Handles of every Shared Resource referenced (directly or transitively)
-     * by a package in this bundle. Shared Resources are never bundled - they
-     * must already exist live on the installing site (see
-     * DependencyResolverService) - so this is purely informational, letting
-     * the receiving side (and PublishValidatorService, at publish time)
-     * surface "this archive needs Shared Resource X" up front instead of
-     * only discovering it at install time.
+     * Left over from the old block packages (fields a block needed on the
+     * installing site); not written any more. Kept so archives that still
+     * carry the key read without error.
      *
      * @var string[]
      */

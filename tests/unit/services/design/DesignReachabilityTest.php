@@ -52,10 +52,12 @@ class DesignReachabilityTest extends Unit
         $this->assertSame(['_layouts/detail/blog.twig' => ['entries/channels/blog.twig']], $unreachable, 'one includer of the filter still includes it');
     }
 
-    public function testAMissingIncluderCountsAsNotIncluding(): void
+    public function testMissingIncludersAreLeftOut(): void
     {
-        $unreachable = DesignReachability::unreachable(['_x.twig' => ['a.twig']], fn() => null);
-        $this->assertSame(['_x.twig' => ['a.twig']], $unreachable);
+        $this->assertSame([], DesignReachability::unreachable(['_x.twig' => ['a.twig']], fn() => null), 'no includer on the site: nothing to update');
+        $site = ['b.twig' => '<p>edited</p>'];
+        $unreachable = DesignReachability::unreachable(['_x.twig' => ['a.twig', 'b.twig']], fn(string $path) => $site[$path] ?? null);
+        $this->assertSame(['_x.twig' => ['b.twig']], $unreachable, 'only the includers the site has are named');
         $this->assertSame([], DesignReachability::unreachable([], fn() => null), 'an old package without includedBy is not checked');
     }
 

@@ -1,8 +1,0 @@
-name: 'Test Hero Matrix'
-blocks:
-    -
-        handle: testHeroBlock
-        name: 'Test Hero'
-        fields:
-            - heroHeading
-            - heroSubheading

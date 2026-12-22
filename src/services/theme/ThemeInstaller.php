@@ -266,8 +266,7 @@ class ThemeInstaller extends SiteKitInstaller
 
     /**
      * installTheme() for a Theme that may still be on Commerce24: downloads it into the Library
-     * first (signature-checked), then installs it. theme/install and the Install screen's
-     * "Theme only" use this; a Starter Kit downloads its Theme itself (KitInstaller).
+     * first (signature-checked), then installs it. theme/install uses this.
      *
      * @return array{errors: string[], warnings: string[], backup: string|null}
      */
@@ -423,7 +422,7 @@ class ThemeInstaller extends SiteKitInstaller
             return $content->import($dir);
         }
 
-        return $content->import($dir, $meta['baseContentIds'], [], ThemeBuilder::SETTINGS_PLUGIN_TABLES);
+        return $content->import($dir, $meta['baseContentIds'], [], [...ThemeBuilder::SETTINGS_PLUGIN_TABLES, ...ThemeBuilder::INSTALL_PLUGIN_TABLES]);
     }
 
     /**

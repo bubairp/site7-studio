@@ -148,9 +148,7 @@ class PackageArchiveHelper
     /**
      * Replaces $target's entire contents with $source's - the "lay an
      * extracted package directory onto disk" idiom PackageImportService's
-     * install step and PackageRollbackService's package-source restore both
-     * need, extracted here so there is exactly one implementation of it
-     * rather than two independently-written directory-replace routines.
+     * install step needs.
      */
     public static function replaceDirectory(string $source, string $target): void
     {

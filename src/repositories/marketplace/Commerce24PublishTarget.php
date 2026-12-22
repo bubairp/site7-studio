@@ -11,13 +11,10 @@ use site7\studio\Site7Studio;
 /**
  * The Commerce24-backed publish target - the publish-side counterpart to
  * Commerce24MarketplaceRepository (the install-side equivalent this
- * mirrors). Auto-registered by RepositoryManagerService::init() alongside
- * LocalPublishTarget, so it's live (not merely reserved) as soon as
- * Commerce24 is configured: supportsPublish() gates it out of the Publish
- * wizard's repository picker until CommerceClient::isConfigured() is true,
- * at which point it appears there as "Commerce24 Repository" and
- * publishPackage() really does register the package with Commerce24 via
- * POST /marketplace/publish - verified live during Phase 24 (see
+ * mirrors). Used by LibraryDistribution for `library/publish`;
+ * supportsPublish() is false until CommerceClient::isConfigured().
+ * publishPackage() registers the package with Commerce24 via
+ * POST /marketplace/publish (see
  * docs/PHASE-24-COMMERCE-LICENSING.md's "Getting a package into a Plan on
  * Commerce24" section for the full registration flow and its handle-
  * matching requirement).
@@ -74,8 +71,7 @@ class Commerce24PublishTarget implements PackagePublishTargetInterface
                 'timeout' => 600,
                 'json' => [
                     'handle' => $bundle->rootHandle,
-                    // The package's actual kind (section/template/theme/
-                    // starter-kit) - distinct from $metadata's optional,
+                    // The package's actual kind (theme/design) - distinct from $metadata's optional,
                     // free-text "category" field (e.g. "Marketing"), and the
                     // only source Commerce24 has for it at all, so it must be
                     // sent explicitly rather than left for the catalog to guess.

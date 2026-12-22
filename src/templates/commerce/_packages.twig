@@ -12,7 +12,7 @@
     <section class="site7-detail-section" style="margin-bottom: 24px;">
         <h2>{{ "Disabled by Your Plan"|t('site7-studio') }} ({{ pendingDeletions|length }})</h2>
         <div class="site7-notice site7-notice--warning">
-            {{ "Your plan no longer includes these. Upgrade again to get them back automatically. Blocks and pages can be removed after the date shown; a Starter Kit or Theme stays installed, without updates."|t('site7-studio') }}
+            {{ "Your plan no longer includes these. Upgrade again to get them back automatically. Designs can be removed after the date shown; the Theme stays installed, without updates."|t('site7-studio') }}
             <a href="{{ url('site7-studio/commerce', {tab: 'subscription'}) }}">{{ "View Plans →"|t('site7-studio') }}</a>
         </div>
         <table class="data fullwidth">
@@ -31,7 +31,7 @@
                     <tr>
                         <td>
                             {% if record %}
-                                <a href="{{ url('site7-studio/library/package/' ~ handle) }}">{{ record.name }}</a>
+                                {{ record.name }}
                             {% else %}
                                 {{ handle }}
                             {% endif %}
@@ -99,13 +99,13 @@
                     {% for package in installedPackages %}
                         {% set ownership = package.handle in purchasedHandles ? 'Purchased' : (package.handle in freeHandles ? 'Free' : (package.handle in premiumHandles ? 'Premium' : 'Unknown')) %}
                         <tr>
-                            <th scope="row"><a href="{{ url('site7-studio/library/package/' ~ package.handle) }}">{{ package.name }}</a></th>
+                            <th scope="row">{{ package.name }}</th>
                             <td>{{ package.type|title }}</td>
                             <td><span class="status-label {{ ownershipColor[ownership] }}"><span class="status {{ ownershipColor[ownership] }}"></span><span class="status-label-text">{{ ownership|t('site7-studio') }}</span></span></td>
                             <td>v{{ package.version }}</td>
                             <td>{{ package.author|default('Unknown') }}</td>
                             <td>
-                                <a href="{{ url('site7-studio/library/package/' ~ package.handle) }}" class="btn small">{{ "Manage"|t('site7-studio') }}</a>
+                                {% if package.type == 'design' %}<a href="{{ url('site7-studio/appearance') }}" class="btn small">{{ "Manage"|t('site7-studio') }}</a>{% endif %}
                             </td>
                         </tr>
                     {% endfor %}
@@ -115,12 +115,12 @@
     {% else %}
         {% include "site7-studio/_components/empty-state" with {
             message: 'No packages installed yet.',
-            subtext: 'Browse the Library or Marketplace to install one.',
+            subtext: 'Install a design from Site7 Studio → Design.',
             icon: '📦'
         } only %}
     {% endif %}
     <p class="light" style="margin: 16px 0 0;">
-        {{ "Enable/Disable/Update/Repair/Reinstall all remain on the package's own page and the Marketplace - this table shows ownership and entitlement, not install state."|t('site7-studio') }}
+        {{ "Designs are installed, updated and removed in Site7 Studio → Design; Library updates are under Library → Updates. This table shows ownership and entitlement, not install state."|t('site7-studio') }}
     </p>
 </section>
 
@@ -146,7 +146,7 @@
                         <td class="light">{{ "Your current plan"|t('site7-studio') }}</td>
                         <td>
                             {% if handle in (siteSetupHandles|default([])) %}
-                                <a href="{{ url('site7-studio/install') }}" class="btn small">{{ "Install screen"|t('site7-studio') }}</a>
+                                <code>php craft site7-studio/theme/install</code>
                             {% else %}
                             <form method="post" accept-charset="UTF-8">
                                 {{ csrfInput() }}

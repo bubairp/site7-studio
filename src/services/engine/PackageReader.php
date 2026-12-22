@@ -5,9 +5,6 @@ namespace site7\studio\services\engine;
 use craft\base\Component;
 use site7\studio\models\packages\Package;
 use site7\studio\models\packages\PackageManifest;
-use site7\studio\models\packages\SectionPackage;
-use site7\studio\models\packages\TemplatePackage;
-use site7\studio\models\packages\StarterKitPackage;
 use site7\studio\models\packages\ThemePackage;
 use Exception;
 
@@ -62,13 +59,9 @@ class PackageReader extends Component
      */
     protected function createPackageInstance(string $type): Package
     {
+        // A Theme or a design (docs/60); other types (the old blocks, page
+        // templates and starter kits) are no longer Library packages.
         switch (strtolower($type)) {
-            case 'section':
-                return new SectionPackage();
-            case 'template':
-                return new TemplatePackage();
-            case 'starter-kit':
-                return new StarterKitPackage();
             case 'theme':
                 return new ThemePackage();
             case 'design':

@@ -5,7 +5,7 @@ namespace site7\studio\services\synchronization;
 /**
  * Repairs site7_installed_files rows a Library update saved as
  * "_blocks/<handle>.twig" instead of "templates/_blocks/<handle>.twig"
- * (fixed in LibraryUpdater with PackageFileUpdater, docs/43 #67). Such a row
+ * (docs/43 #67; used only by migration m261026_120000). Such a row
  * points at <root>/_blocks/…, a file that doesn't exist, while the row install
  * wrote under the right path kept the version from before the update.
  *
