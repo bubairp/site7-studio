@@ -75,6 +75,8 @@ class Site7Studio extends Plugin
             $this->attachEventHandlers();
             // Builder elements switched off in Elements: out of the Add lists (CP and Page Studio)
             \site7\studio\services\elements\ElementSwitch::attach();
+            // Site features (docs/65 §4): the Content List's Section dropdown offers the sections this site has
+            \site7\studio\services\features\FeatureElements::attach();
             // The CP sidebar's order: Menus under Entries and Assets
             \site7\studio\services\cp\SidebarOrder::attach();
             // The theme package's templates on every request; page requests render the active design (docs/60)

@@ -39,7 +39,7 @@ final class ElementSwitch
             if (!$field instanceof Matrix || !in_array($field->handle, self::FIELDS, true)) {
                 return;
             }
-            $off = self::off();
+            $off = self::hidden();
             if (!$off) {
                 return;
             }
@@ -62,6 +62,17 @@ final class ElementSwitch
             Site7Studio::getInstance()->getSettings()->elementsOff,
             fn ($h) => is_string($h) && !in_array($h, self::SYSTEM, true),
         ));
+    }
+
+    /**
+     * What the Add lists leave out: the elements switched off, and those whose site feature isn't installed
+     * (docs/65 §4: a Pricing Table without Pricing). Agent 7 asks this too.
+     *
+     * @return string[]
+     */
+    public static function hidden(): array
+    {
+        return array_values(array_unique(array_merge(self::off(), \site7\studio\services\features\FeatureElements::missing())));
     }
 
     /**

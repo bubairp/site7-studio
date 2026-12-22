@@ -138,12 +138,16 @@
                     <th scope="row">{{ el.name(row) }}</th>
                     <td>{{ el.used(row) }}</td>
                     {% if theme %}<td class="thin nowrap">{{ el.sync(row, canChange) }}</td>{% endif %}
-                    <td class="thin">
-                        {{ forms.lightswitch({
-                            name: 'elements[' ~ row.handle ~ ']',
-                            on: row.on,
-                            disabled: not canChange,
-                        }) }}
+                    <td class="thin nowrap">
+                        {% if row.needs %}
+                            <span class="light">{{ 'Needs {feature} (not installed)'|t('site7-studio', { feature: row.needs }) }}</span>
+                        {% else %}
+                            {{ forms.lightswitch({
+                                name: 'elements[' ~ row.handle ~ ']',
+                                on: row.on,
+                                disabled: not canChange,
+                            }) }}
+                        {% endif %}
                     </td>
                 </tr>
             {% endfor %}

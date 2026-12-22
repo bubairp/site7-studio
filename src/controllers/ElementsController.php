@@ -45,6 +45,9 @@ class ElementsController extends Controller
                 'icon' => $type->icon,
                 'color' => $type->color?->value,
                 'on' => !in_array($type->handle, $off, true),
+                // Its site feature isn't installed (docs/65 §4): not offered until it is, whatever the switch says
+                'needs' => ($feature = \site7\studio\services\features\FeatureElements::missingFeature($type->handle))
+                    ? ucwords(str_replace('-', ' ', $feature)) : null,
                 'used' => $usage[(int) $type->id] ?? 0,
             ];
         }
@@ -140,7 +143,9 @@ class ElementsController extends Controller
         $sent = (array) $this->request->getBodyParam('elements', []);
         // System elements have no switch and are never off
         $known = array_diff(array_map(fn ($t) => $t->handle, ElementSwitch::elements()), ElementSwitch::SYSTEM);
-        $off = array_values(array_filter($known, fn ($h) => array_key_exists($h, $sent) && !$sent[$h]));
+        // An element waiting for its feature (docs/65 §4) has a disabled switch, which sends nothing: it keeps its setting
+        $was = ElementSwitch::off();
+        $off = array_values(array_filter($known, fn ($h) => array_key_exists($h, $sent) ? !$sent[$h] : in_array($h, $was, true)));
 
         $plugin = Site7Studio::getInstance();
         if (!Craft::$app->getPlugins()->savePluginSettings($plugin, Settings::mergeWithStored(['elementsOff' => $off]))) {

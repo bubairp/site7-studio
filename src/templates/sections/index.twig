@@ -98,6 +98,13 @@
                                             <a href="{{ url('site7-studio/elements') }}">{{ 'Elements'|t('site7-studio') }}</a></span>
                                     </p>
                                 {% endif %}
+                                {% if package.needs|length and not package.entry %}
+                                    <p class="warning has-icon">
+                                        <span class="icon" aria-hidden="true"></span>
+                                        <span>{{ 'Needs {list}: install it first.'|t('site7-studio', {list: package.needs|join(', ')}) }}
+                                            <a href="{{ url('site7-studio/features') }}">{{ 'Features'|t('site7-studio') }}</a></span>
+                                    </p>
+                                {% endif %}
                                 <div class="site7-card-action flex flex-nowrap flex-gap-xs">
                                     {% if package.entry %}
                                         {% if canInstall and package.update %}
@@ -116,7 +123,7 @@
                                                 <button type="submit" class="btn small" aria-label="{{ 'Remove “{title}”'|t('site7-studio', {title: package.title}) }}">{{ 'Remove'|t('site7-studio') }}</button>
                                             </form>
                                         {% endif %}
-                                    {% elseif canInstall and not package.off|length %}
+                                    {% elseif canInstall and not package.off|length and not package.needs|length %}
                                         <form method="post" accept-charset="UTF-8" class="site7-inline-action-form">
                                             {{ csrfInput() }}
                                             {{ actionInput('site7-studio/section-library/install') }}

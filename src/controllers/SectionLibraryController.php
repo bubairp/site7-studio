@@ -44,6 +44,11 @@ class SectionLibraryController extends Controller
                 'version' => (string) ($m['version'] ?? ''),
                 'elements' => $m['elements'] ?? [],
                 'off' => array_values(array_intersect($m['elements'] ?? [], $off)),
+                // Site features its elements need and this site hasn't (docs/65 §4)
+                'needs' => array_values(array_unique(array_filter(array_map(
+                    fn ($h) => is_string($h) && ($f = \site7\studio\services\features\FeatureElements::missingFeature($h)) ? ucwords(str_replace('-', ' ', $f)) : null,
+                    $m['elements'] ?? []
+                )))),
                 'hasImage' => LibraryFolder::picture($package) !== null,
                 'entry' => $entry = $installed[$package['handle']] ?? null,
                 'installedVersion' => $entry ? (string) ($installs[(int) $entry->id]['version'] ?? '') : '',
@@ -244,7 +249,8 @@ class SectionLibraryController extends Controller
                 'category' => (string) ($m['category'] ?? ''),
                 'image' => LibraryFolder::picture($package) === null ? null : \craft\helpers\UrlHelper::cpUrl("site7-studio/sections/$type/{$package['handle']}/image"),
                 'installed' => isset($installed[$package['handle']]),
-                'off' => (bool) array_intersect($m['elements'] ?? [], $off),
+                // Off, or waiting for its site feature (docs/65 §4): not offered
+                'off' => (bool) array_intersect($m['elements'] ?? [], ElementSwitch::hidden()),
             ];
         }
 

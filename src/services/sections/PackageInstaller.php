@@ -40,15 +40,19 @@ final class PackageInstaller
         $manifest = $this->manifest($dir);
         $missing = [];
         $off = [];
+        $features = [];
         foreach ($manifest['elements'] ?? [] as $handle) {
             if (!Craft::$app->getEntries()->getEntryTypeByHandle($handle)) {
                 $missing[] = $handle;
             } elseif (in_array($handle, ElementSwitch::off(), true)) {
                 $off[] = $handle;
+            } elseif ($feature = \site7\studio\services\features\FeatureElements::missingFeature((string) $handle)) {
+                // docs/65 §4: its element needs a site feature this site hasn't installed
+                $features[$feature] = ucwords(str_replace('-', ' ', $feature));
             }
         }
 
-        return ['manifest' => $manifest, 'missing' => $missing, 'off' => $off];
+        return ['manifest' => $manifest, 'missing' => $missing, 'off' => $off, 'features' => array_values($features)];
     }
 
     /**
@@ -65,6 +69,9 @@ final class PackageInstaller
         }
         if ($check['off']) {
             throw new \RuntimeException('Switched off in Elements: ' . implode(', ', $check['off']) . '. Switch them on to install this package.');
+        }
+        if ($check['features']) {
+            throw new \RuntimeException('It needs ' . implode(', ', $check['features']) . ': install it first (Library → Features).');
         }
         $manifest = $check['manifest'];
         $this->dir = rtrim($dir, '/');

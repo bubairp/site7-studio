@@ -198,11 +198,33 @@ Tested on kit-test (a copy of the engine as a client site: no library makers, li
 features taken off): all 8 installed (Portfolio without samples), 87 pages answer 200, menu and sidebar right,
 blog authors and case study leads linked as on the engine. Tests: `FeatureInstallerTest`.
 
-## 4. Plan (next steps)
+## 4. Elements and lists follow the features (step 4, done)
+
+A feature's manifest lists the elements that need it (`"elements"`): Pricing → `elPricingTable`; People →
+`elPersonProfile`, `elAuthorBox`; Shop → `elProductDetails`, `elProductReviews`. Testimonial stays on (it has its
+own text). `FeatureElements::NEEDS` holds the same map (a test checks they match).
+
+- **Hidden without the feature.** `ElementSwitch::hidden()` = switched off ∪ `FeatureElements::missing()`; used by
+  the Add lists, the Library and Agent 7. Elements page: such a row shows "Needs X (not installed)" instead of the
+  switch; saving keeps the old setting of rows that weren't sent.
+- **Content List section dropdown** (`builderListSection`): `BaseOptionsField::EVENT_DEFINE_OPTIONS` keeps only
+  sections the site has (People aliases: teamMembers, authors → people). The value already saved stays in the list.
+  Only the input is filtered; validation still knows all values.
+- **Library packages** that use such an element: the card says "Needs X: install it first", no Install button;
+  `PackageInstaller::install` refuses with the same text.
+- **Agent 7** (`ListSections`): offers a Content List only for sections the site has (drops it when none), and the
+  build notes say "Install the X feature first" when a recipe or library section lists a missing one.
+- **A saved Content List whose section is gone** (`ContentList::missingSection`, Twig `builderListMissing`):
+  visitors see nothing; Page Studio and preview show a short note to install the feature or pick another section.
+
+Tested on kit-test with Pricing, Shop and Testimonials taken off and put back (hidden elements, dropdown, Agent 7
+choices, Library refusal, 86 → 68 → 87 pages all 200). Tests: `FeatureElementsTest`, `ListSectionsTest`,
+`AiLayoutTest`.
+
+## 5. Plan (next steps)
 
 | Step | What |
 |---|---|
-| 4 | Elements that need a feature are off without it; the Content List section dropdown shows installed sections only |
 | 5 | Update: adds only (new fields, entry types, settings), never removes data |
 | 6 | Uninstall: refused while there are entries or uses (Content Lists, menu links, a template that is on, the list page); else backup, then delete |
 | 7 | Theme build with the default list as base sections, zip / Import, docs, tests |
