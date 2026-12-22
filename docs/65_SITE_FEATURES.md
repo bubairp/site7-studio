@@ -1,6 +1,6 @@
 # 65 — Site features (install / uninstall)
 
-A new site starts with the default sections; the rest (Blog, Case Studies, Portfolio, Team, Shop, Gallery,
+A new site starts with the default sections; the rest (Blog, Case Studies, Portfolio, People, Shop, Gallery,
 Testimonials, Pricing) are **features**: library packages a site installs and can remove. Agreed 2026-12-22;
 branch `feature/site-features` in every repo.
 
@@ -24,13 +24,12 @@ Rules:
 | Blog | Blog Posts (`blogs`), Blog Categories, Blog Reviews (`blogReviews`) | `blogs/{slug}` | Blog Post (`blogPost`) |
 | Case Studies | Case Studies (`caseStudies`) | `case-studies/{slug}` | Case Study (`caseStudy`) |
 | Portfolio | Portfolio (`portfolios`), Portfolio Categories | `portfolios/{slug}` | Portfolio Item (`portfolioItem`) |
-| Team | Team Members (`teamMembers`) | `team/{slug}` | Team Member (`teamMember`) |
+| People | People (`people`), see §0c | `team/{slug}` (team), `authors/{slug}` (author only) | Person (`person`) |
 | Services (default) | Services (`services`) | `services/{slug}` | Service |
 | Shop | Products, Product Categories (`productCategories`), Product Reviews (`productReviews`) | `products/{slug}`, `products/category/{slug}` | Product (`product`), Book |
 | Gallery | Galleries (`gallery`), Gallery Categories (`galleryCategories`) | `gallery/{slug}` | Gallery |
 | Testimonials | Testimonials | — | Testimonial (`testimonial`) |
 | Pricing | Pricing Plans (`pricingPlans`), Pricing Features (`pricingFeatures`), Pricing Feature Groups (`pricingFeatureGroups`) | — | Pricing Plan, Pricing Plan (Service), Pricing Feature, Pricing Feature Group |
-| (Blog + Shop) | Authors (`authors`) | `authors/{slug}` | Author (`author`) |
 
 Also changed:
 - `pageMainteanance` → System Page (`systemPage`), used by Page Error / Not Found / Maintenance.
@@ -55,11 +54,35 @@ How:
 - List pages' slugs `case-studies` and `team` match their entries.
 - Old URLs are not redirected: no client site was live.
 
+## 0b. Entries sidebar (done)
+
+Headings: Pages, Content, Categories, Reviews, Pricing, Builder, Site Settings, Theme, SEO. Each source keeps its own
+columns and sort; no empty headings.
+
+## 0c. People (done)
+
+Team members and authors are one section, **People** (`people`, entry type **Person** `person`). A person's **Roles**
+(`personRoles`, checkboxes `team`, `author`; at least one) say what they are; someone can be both.
+
+- Address: `team/{slug}` for anyone on the team, `authors/{slug}` for an author only. Template
+  `entries/structures/person.twig` (the team or author look by role).
+- The section dropdown (`builderListSection`: Content List, Entry template "Template for", card preview) keeps the
+  values `teamMembers` ("People: Team") and `authors` ("People: Authors"): each is the People section with that role.
+  So library content, Agent 7 recipes and saved pages did not change.
+- `modules/theme/People.php` turns a value into a query (`People::query`) and a person into their kind
+  (`People::kind`, Twig `personKind()`); ContentList, EntryTemplate, CustomCard and the templates use it.
+- Pickers: Post Author and Select Author (book) offer people with the Author role; Project Lead those on the team.
+- Fields merged into Person: an author's Highlight Text is the Role / Designation, their Short Description is the
+  Description; Author Info Items and Biography (`editorFull`) were added.
+- How it was moved: the `teamMembers` section and `teamMember` type were renamed (same UIDs, content untouched); the
+  authors were moved with their drafts and revisions (`moveEntryToSection`), retyped to Person (content keys mapped to
+  the Person layout), then the Authors section and Author type were deleted. Team members who write posts have both
+  roles. Library picked entries now say `section: people`.
+
 ## 1. Plan (next steps)
 
 | Step | What |
 |---|---|
-| 0b | Entries sidebar: PAGES, CONTENT, CATEGORIES, REVIEWS, PRICING, BUILDER, SITE SETTINGS, THEME, SEO; no empty headings |
 | 1 | Feature package format (`features/<handle>/`: manifest, schema.json, sample content, preview), Features page (read-only) |
 | 2 | On the engine (library makers): New feature, Check, Add / Update in library; the 9 feature packages |
 | 3 | Install on a site: schema, list page, template, menu link, sample entries; section placed under its sidebar heading |
