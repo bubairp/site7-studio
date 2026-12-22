@@ -1,0 +1,128 @@
+{#
+ # Library → a feature (docs/65): what it adds to a site and what this site has of it. Read-only for now.
+ #}
+{% extends "_layouts/cp" %}
+{% set selectedSubnavItem = "library" %}
+{% set m = feature.manifest %}
+{% set crumbs = [
+    { label: 'Library'|t('site7-studio'), url: url('site7-studio/sections') },
+    { label: 'Features'|t('site7-studio'), url: url('site7-studio/features') },
+] %}
+{% set states = {
+    installed: 'Installed on this site.'|t('site7-studio'),
+    partly: 'Partly installed: some of its sections are missing on this site.'|t('site7-studio'),
+    none: 'Not installed on this site.'|t('site7-studio'),
+} %}
+
+{% block sidebar %}
+    {% include "site7-studio/_components/sidebar" with { selectedItem: 'features' } only %}
+{% endblock %}
+
+{% block content %}
+    <div class="readable site7-publish">
+        {% if m.description ?? false %}<p>{{ m.description }}</p>{% endif %}
+        <ul class="site7-package-facts">
+            <li>{{ 'Package {handle}, version {version}'|t('site7-studio', {handle: feature.handle, version: m.version ?? '?'}) }}</li>
+            <li>{{ states[status.state] }}</li>
+            {% if (m.uses ?? [])|length %}
+                <li>{{ 'Uses {list}: without it, the parts that link to it stay empty.'|t('site7-studio', {list: (m.uses|map(h => titles[h] ?? h))|join(', ')}) }}</li>
+            {% endif %}
+        </ul>
+
+        {% if feature.errors|length %}
+            <h2>{{ 'Package errors'|t('site7-studio') }}</h2>
+            <ul class="errors">
+                {% for error in feature.errors %}<li>{{ error }}</li>{% endfor %}
+            </ul>
+        {% endif %}
+
+        {% if hasImage %}
+            <div class="site7-card-preview">
+                <img src="{{ url('site7-studio/features/' ~ feature.handle ~ '/image') }}" alt="{{ 'Preview of {title}'|t('site7-studio', {title: title}) }}">
+            </div>
+        {% endif %}
+
+        <h2>{{ 'Sections'|t('site7-studio') }}</h2>
+        <table class="data fullwidth">
+            <thead>
+                <tr>
+                    <th scope="col">{{ 'Section'|t('site7-studio') }}</th>
+                    <th scope="col">{{ 'Entries sidebar'|t('site7-studio') }}</th>
+                    <th scope="col">{{ 'On this site'|t('site7-studio') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in status.sections %}
+                    <tr>
+                        <th scope="row">
+                            {% if s.section %}
+                                <a href="{{ cpUrl('entries/' ~ s.handle) }}">{{ s.section.name }}</a>
+                            {% else %}
+                                {{ s.handle }}
+                            {% endif %}
+                            <code class="light">{{ s.handle }}</code>
+                        </th>
+                        <td>{{ s.heading|t('site7-studio') }}</td>
+                        <td>{{ s.section
+                            ? '{count, plural, =1{# entry} other{# entries}}'|t('site7-studio', {count: s.entries})
+                            : 'Missing'|t('site7-studio') }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <h2>{{ 'Pages and menu'|t('site7-studio') }}</h2>
+        <ul class="site7-package-facts">
+            {% if m.listPage ?? null %}
+                <li>
+                    {{ 'List page “{title}” at /{slug}'|t('site7-studio', {title: m.listPage.title, slug: m.listPage.slug}) }}:
+                    {% if status.listPage %}
+                        <a href="{{ status.listPage.cpEditUrl }}">{{ 'on this site'|t('site7-studio') }}</a>
+                    {% else %}
+                        {{ 'not on this site'|t('site7-studio') }}
+                    {% endif %}
+                </li>
+            {% else %}
+                <li>{{ 'No list page: its entries show in elements on any page.'|t('site7-studio') }}</li>
+            {% endif %}
+            {% if m.menu ?? null %}
+                <li>{{ 'Menu link “{label}” to /{url}'|t('site7-studio', {label: m.menu.label, url: m.menu.url}) }}</li>
+            {% endif %}
+        </ul>
+
+        {% if status.templates|length %}
+            <h2>{{ 'Entry templates'|t('site7-studio') }}</h2>
+            <ul class="site7-package-facts">
+                {% for handle, t in status.templates %}
+                    <li>
+                        {{ t.package ? t.package.manifest.title ?? handle : handle }}:
+                        {% if t.entry %}
+                            <a href="{{ url('site7-studio/sections/template/' ~ handle) }}">{{ t.entry.status == 'live' ? 'installed, on'|t('site7-studio') : 'installed, off'|t('site7-studio') }}</a>
+                        {% elseif t.package %}
+                            {{ 'in the library, not installed'|t('site7-studio') }}
+                        {% else %}
+                            {{ 'not in the library'|t('site7-studio') }}
+                        {% endif %}
+                    </li>
+                {% endfor %}
+            </ul>
+        {% endif %}
+
+        {% if (m.elements ?? [])|length %}
+            <h2>{{ 'Elements'|t('site7-studio') }}</h2>
+            <p>
+                {%- for handle in m.elements -%}
+                    {%- set et = craft.app.entries.getEntryTypeByHandle(handle) -%}
+                    {{ et ? et.name : handle }}{{ not loop.last ? ', ' }}
+                {%- endfor -%}
+            </p>
+        {% endif %}
+
+        <h2>{{ 'In the package'|t('site7-studio') }}</h2>
+        <ul class="site7-package-facts">
+            <li>{{ 'manifest.json: what it is'|t('site7-studio') }}</li>
+            <li>{{ status.schema ? 'schema.json: its sections, entry types and fields'|t('site7-studio') : 'schema.json: not made yet'|t('site7-studio') }}</li>
+            <li>{{ status.content ? 'content.json: sample entries'|t('site7-studio') : 'content.json: not made yet'|t('site7-studio') }}</li>
+        </ul>
+    </div>
+{% endblock %}

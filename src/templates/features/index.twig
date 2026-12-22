@@ -1,0 +1,92 @@
+{#
+ # Library → Features (docs/65): the site features in the library (Blog, Shop, People…) and whether this site has
+ # them. Read-only for now: Install, Update and Uninstall come in later steps.
+ #}
+{% extends "_layouts/cp" %}
+{% set title = 'Features'|t('site7-studio') %}
+{% set selectedSubnavItem = "library" %}
+{% set states = {
+    installed: { color: 'teal', label: 'Installed'|t('site7-studio') },
+    partly: { color: 'orange', label: 'Partly installed'|t('site7-studio') },
+    none: { color: 'gray', label: 'Not installed'|t('site7-studio') },
+} %}
+
+{% block sidebar %}
+    {% include "site7-studio/_components/sidebar" with { selectedItem: 'features' } only %}
+{% endblock %}
+
+{% block toolbar %}
+    <form method="get" class="flex flex-nowrap" role="search">
+        <div class="search-container flex-grow texticon has-filter-btn">
+            <span class="texticon-icon search icon" aria-hidden="true"></span>
+            <input type="search" name="q" class="clearable text fullwidth" value="{{ q }}" data-site7-library-search
+                   placeholder="{{ 'Search'|t('site7-studio') }}" aria-label="{{ 'Search'|t('site7-studio') }}">
+        </div>
+    </form>
+{% endblock %}
+
+{% block content %}
+    {% if features|length %}
+        <ul class="card-grid" data-site7-library-cards>
+            {% for feature in features %}
+                {% set state = states[feature.status.state] %}
+                <li>
+                    <div class="element card site7-library-card">
+                        <div class="card-titlebar">
+                            <span class="status-label {{ state.color }}">
+                                <span class="status {{ state.color }}"></span>
+                                <span class="status-label-text">{{ state.label }}</span>
+                            </span>
+                            {% if feature.errors|length %}
+                                <span class="status-label red">
+                                    <span class="status red"></span>
+                                    <span class="status-label-text">{{ 'Package has errors'|t('site7-studio') }}</span>
+                                </span>
+                            {% endif %}
+                        </div>
+                        <div class="site7-card-preview{{ feature.hasImage ? '' : ' site7-card-preview--none' }}">
+                            {% if feature.hasImage %}
+                                <img src="{{ url('site7-studio/features/' ~ feature.handle ~ '/image') }}" alt="{{ 'Preview of {title}'|t('site7-studio', {title: feature.title}) }}" loading="lazy">
+                            {% else %}
+                                <span>{{ 'No preview'|t('site7-studio') }}</span>
+                            {% endif %}
+                        </div>
+                        <div class="card-main">
+                            <div class="card-content">
+                                <div class="card-heading" data-site7-search>
+                                    <a class="label-link" href="{{ url('site7-studio/features/' ~ feature.handle) }}">{{ feature.title }}</a>
+                                </div>
+                                <p class="light card-subtitle">
+                                    {{ 'Version {version}'|t('site7-studio', {version: feature.version ?: '?'}) }}
+                                    {% if feature.status.state != 'none' %}
+                                        · {{ '{count, plural, =1{# entry} other{# entries}}'|t('site7-studio', {count: feature.status.entries}) }}
+                                    {% endif %}
+                                </p>
+                                {% if feature.description %}<p data-site7-search>{{ feature.description }}</p>{% endif %}
+                                {% if feature.uses|length %}
+                                    <p class="light">{{ 'Uses {list}'|t('site7-studio', {list: feature.uses|join(', ')}) }}</p>
+                                {% endif %}
+                                <div class="site7-card-action flex flex-nowrap flex-gap-xs">
+                                    <a class="btn small" href="{{ url('site7-studio/features/' ~ feature.handle) }}">{{ 'Details'|t('site7-studio') }}</a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </li>
+            {% endfor %}
+        </ul>
+        {# Shown by library-search.js when typing hides every card #}
+        <div class="hidden" data-site7-library-nomatch>
+            {% include "site7-studio/_components/empty-state" with {
+                message: 'Nothing matches your search.',
+                icon: '🔍'
+            } only %}
+        </div>
+    {% else %}
+        {% include "site7-studio/_components/empty-state" with {
+            message: q ? 'Nothing matches your search.' : 'No features in the library yet.',
+            subtext: q or not craft.app.config.general.devMode ? null : 'The features folder is ' ~ path ~ '.',
+            icon: '🔍'
+        } only %}
+    {% endif %}
+{% endblock %}

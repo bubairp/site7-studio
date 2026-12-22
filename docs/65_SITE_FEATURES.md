@@ -79,12 +79,54 @@ Team members and authors are one section, **People** (`people`, entry type **Per
   the Person layout), then the Authors section and Author type were deleted. Team members who write posts have both
   roles. Library picked entries now say `section: people`.
 
-## 1. Plan (next steps)
+## 1. Feature packages and the Features page (step 1, done)
+
+A feature is a folder `features/<handle>/` in the library:
+
+| File | What | Made by |
+|---|---|---|
+| `manifest.json` | what it is (below) | by hand (step 1) |
+| `schema.json` | its sections, entry types and fields (`ThemeSchemaService` capture, only its sections) | New feature / Update in library (step 2) |
+| `content.json` + `images/` | sample entries | step 2 |
+| `preview.webp` | a picture for its card | step 2 |
+
+`manifest.json`:
+
+```json
+{
+    "format": 1, "type": "feature", "handle": "blog", "version": "1.0.0",
+    "title": "Blog", "description": "…",
+    "sections": [{ "handle": "blogs", "heading": "Content" }, { "handle": "blogCategories", "heading": "Categories" }],
+    "uses": ["people"],
+    "listPage": { "slug": "blogs", "title": "Journal" },
+    "menu": { "label": "Blog", "url": "blogs" },
+    "entryTemplates": ["blog-post"],
+    "elements": []
+}
+```
+
+- `heading`: the Entries sidebar heading the section goes under (Content, Categories, Reviews, Pricing).
+- `uses`: features it links to but works without (agreed: soft). Blog, Case Studies and Shop use People: without
+  it the author / project lead picker stays empty.
+- `listPage` and `menu` may be null (Testimonials, Pricing show in elements on any page).
+- `elements`: the elements that need it (step 4).
+- A section belongs to one feature only.
+
+The 8 features: Blog, Case Studies, Portfolio, People, Shop, Gallery, Testimonials, Pricing. Services stays a
+default section.
+
+Site7 Studio → Library → **Features** (`site7-studio/features`): a card per feature with its state on this site
+(Installed: all its sections are here; Partly; Not installed), entries, version and what it uses; a bad manifest
+shows "Package has errors". Details (`site7-studio/features/<handle>`): its sections (sidebar heading, entries),
+list page and menu link, Entry templates (installed, on / off), elements and which package files are made.
+Code: `services/features/FeatureCatalog` (reads and checks manifests), `FeatureStatus`, `FeaturesController`,
+`templates/features/`; tests `FeatureCatalogTest`.
+
+## 2. Plan (next steps)
 
 | Step | What |
 |---|---|
-| 1 | Feature package format (`features/<handle>/`: manifest, schema.json, sample content, preview), Features page (read-only) |
-| 2 | On the engine (library makers): New feature, Check, Add / Update in library; the 9 feature packages |
+| 2 | On the engine (library makers): New feature, Check, Add / Update in library; schema and sample content for the 8 features |
 | 3 | Install on a site: schema, list page, template, menu link, sample entries; section placed under its sidebar heading |
 | 4 | Elements that need a feature are off without it; the Content List section dropdown shows installed sections only |
 | 5 | Update: adds only (new fields, entry types, settings), never removes data |
