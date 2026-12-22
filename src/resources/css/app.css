@@ -135,3 +135,39 @@
     text-decoration: none;
 }
 
+
+/* Library → Add to library: the preview picture and the page it is taken from (docs/64 §5) */
+.site7-preview-current img {
+    display: block;
+    max-width: 400px;
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--gray-100);
+    border-radius: var(--small-border-radius);
+}
+.site7-preview-stage {
+    width: 640px;
+    max-width: 100%;
+    height: 400px;
+    overflow: hidden;
+    border: 1px solid var(--gray-200);
+    border-radius: var(--small-border-radius);
+    background: var(--gray-050);
+}
+/* 1280 px wide, drawn at half size: visible, so the page's on-scroll effects run */
+.site7-preview-stage iframe {
+    width: 1280px;
+    height: 800px;
+    border: 0;
+    transform: scale(0.5);
+    transform-origin: 0 0;
+}
+.site7-preview-status.error {
+    color: var(--error-color);
+}
+.site7-preview-status.success {
+    color: var(--success-color);
+}
+.site7-preview-upload {
+    margin-top: 16px;
+}

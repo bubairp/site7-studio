@@ -18,7 +18,7 @@ final class PackageCheck
     /**
      * @return array{errors: string[], warnings: string[], elements: string[], images: int, size: int, leftOut: string[], links: int}
      */
-    public function check(Entry $root, string $handle, string $version, ?array $package): array
+    public function check(Entry $root, string $handle, string $version, ?array $package, ?bool $hasPreview = null): array
     {
         $out = ['errors' => [], 'warnings' => [], 'elements' => [], 'images' => 0, 'size' => 0, 'leftOut' => [], 'links' => 0];
         if (!LibraryFolder::validHandle($handle)) {
@@ -66,7 +66,7 @@ final class PackageCheck
             $out['warnings'][] = Craft::t('site7-studio', 'Left out (over 2 MB, the site adds its own): {list}.', ['list' => implode(', ', $out['leftOut'])]);
         }
         $dir = $package['dir'] ?? null;
-        if (!$dir || !is_file($dir . '/' . LibraryFolder::PREVIEW)) {
+        if (!($hasPreview ?? ($dir && is_file($dir . '/' . LibraryFolder::PREVIEW)))) {
             $out['warnings'][] = Craft::t('site7-studio', 'It has no preview picture yet.');
         }
 

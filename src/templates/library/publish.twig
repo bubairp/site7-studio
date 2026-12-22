@@ -111,5 +111,34 @@
             </div>
             <p class="light smalltext">{{ 'It is written to {path}.'|t('site7-studio', {path: path ~ '/' ~ {section: 'sections', card: 'cards', template: 'templates'}[state.type]}) }}</p>
         </form>
+
+        <hr>
+        <h2>{{ 'Preview picture'|t('site7-studio') }}</h2>
+        <p class="light">{{ inLibrary ? 'Shown on its library card.'|t('site7-studio') : 'Shown on its library card. Made now, it goes with it on Add.'|t('site7-studio') }}</p>
+        <div class="site7-preview-current">
+            <img data-site7-preview-image src="{{ previewImage ?? '' }}" alt="{{ 'Preview of {title}'|t('site7-studio', {title: values.title}) }}"{% if not previewImage %} hidden{% endif %}>
+            {% if not previewImage %}<p class="light" data-site7-preview-empty>{{ 'No preview picture yet.'|t('site7-studio') }}</p>{% endif %}
+        </div>
+
+        <p class="light">{{ 'The page it is taken from (as on the site, 1280 px wide):'|t('site7-studio') }}</p>
+        <div class="site7-preview-stage" data-site7-preview-stage data-type="{{ state.type }}" data-entry="{{ entry.id }}"
+             data-lib="{{ craft.app.view.assetManager.getPublishedUrl('@site7/studio/resources', true, 'lib/modern-screenshot/modern-screenshot.js') }}">
+            <iframe src="{{ previewPage }}" title="{{ 'Page for the preview of {title}'|t('site7-studio', {title: entry.title}) }}" tabindex="-1"></iframe>
+        </div>
+        <div class="buttons">
+            <button type="button" class="btn submit" data-site7-make-preview disabled>{{ 'Make preview'|t('site7-studio') }}</button>
+        </div>
+        <p class="site7-preview-status light" data-site7-preview-status role="status">{{ 'Loading the page…'|t('site7-studio') }}</p>
+
+        <form method="post" accept-charset="UTF-8" enctype="multipart/form-data" class="site7-preview-upload">
+            {{ csrfInput() }}
+            {{ actionInput('site7-studio/library-publish/preview') }}
+            {{ hiddenInput('entryId', entry.id) }}
+            <label for="site7-preview-file">{{ 'Or upload a picture (WebP, PNG or JPEG):'|t('site7-studio') }}</label>
+            <div class="flex flex-nowrap flex-gap-xs">
+                <input type="file" id="site7-preview-file" name="preview" accept="image/webp,image/png,image/jpeg" required>
+                <button type="submit" class="btn">{{ 'Upload picture'|t('site7-studio') }}</button>
+            </div>
+        </form>
     </div>
 {% endblock %}

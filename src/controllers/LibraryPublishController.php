@@ -4,7 +4,10 @@ namespace site7\studio\controllers;
 
 use Craft;
 use craft\elements\Entry;
+use craft\helpers\FileHelper;
+use craft\helpers\UrlHelper;
 use craft\web\Controller;
+use craft\web\UploadedFile;
 use site7\studio\services\sections\LibraryFolder;
 use site7\studio\services\sections\LibraryLink;
 use site7\studio\services\sections\LibraryMakers;
@@ -71,7 +74,7 @@ class LibraryPublishController extends Controller
             return $this->page($entry, $state, $values, $check);
         }
 
-        $check = (new PackageCheck())->check($entry, $values['handle'], $values['version'], $package);
+        $check = (new PackageCheck())->check($entry, $values['handle'], $values['version'], $package, $this->previewFile($entry, $state) !== null);
         if ($request->getBodyParam('intent') !== 'save' || $check['errors']) {
             return $this->page($entry, $state, $values, $check);
         }
@@ -90,20 +93,105 @@ class LibraryPublishController extends Controller
 
             return $this->page($entry, $state, $values, $check);
         }
+        // A preview made before it was in the library goes with it now
+        $pending = $this->pendingFile($entry);
+        if (is_file($pending)) {
+            @rename($pending, $dir . '/' . $values['handle'] . '/' . LibraryFolder::PREVIEW);
+        }
 
         Craft::$app->getSession()->setNotice(Craft::t('site7-studio', '“{title}” {version} is in the library.', ['title' => $manifest['title'], 'version' => $manifest['version']]));
 
         return $this->redirect($entry->getCpEditUrl());
     }
 
+    /**
+     * The preview picture (docs/64 §5): a screenshot the page made (Make preview) or one picked (Upload picture),
+     * as an image file "preview". Made at most 800 px wide, WebP. In the library it is the package's preview.webp;
+     * before that it waits in storage and goes with the package on Add.
+     */
+    public function actionPreview(): ?Response
+    {
+        $this->requirePostRequest();
+        $request = Craft::$app->getRequest();
+        $entry = $this->entry((int) $request->getRequiredBodyParam('entryId'));
+        $state = LibraryLink::state($entry);
+        $file = UploadedFile::getInstanceByName('preview');
+        $error = null;
+        if (!$file || $file->getHasError()) {
+            $error = Craft::t('site7-studio', 'No picture came.');
+        } elseif ($file->size > self::MAX_PREVIEW || !in_array(strtolower((string) $file->getExtension()), ['webp', 'png', 'jpg', 'jpeg'], true)
+            || !@getimagesize($file->tempName)) {
+            $error = Craft::t('site7-studio', 'Pick a WebP, PNG or JPEG picture under 8 MB.');
+        }
+        if (!$error) {
+            $target = $state['package'] ? $state['package']['dir'] . '/' . LibraryFolder::PREVIEW : $this->pendingFile($entry);
+            try {
+                FileHelper::createDirectory(dirname($target));
+                $image = Craft::$app->getImages()->loadImage($file->tempName);
+                if ($image->getWidth() > self::PREVIEW_WIDTH) {
+                    $image->scaleToFit(self::PREVIEW_WIDTH, null, false);
+                }
+                $image->setQuality(80);
+                $image->saveAs($target);
+            } catch (\Throwable $e) {
+                Craft::error('Library preview: ' . $e->getMessage(), __METHOD__);
+                $error = Craft::t('site7-studio', 'The picture couldn’t be saved: {message}', ['message' => $e->getMessage()]);
+            }
+        }
+
+        if ($request->getAcceptsJson()) {
+            return $error ? $this->asFailure($error) : $this->asSuccess(Craft::t('site7-studio', 'Preview saved.'), ['image' => $this->previewImageUrl($entry)]);
+        }
+        $error ? Craft::$app->getSession()->setError($error) : Craft::$app->getSession()->setNotice(Craft::t('site7-studio', 'Preview saved.'));
+
+        return $this->redirect(UrlHelper::cpUrl('site7-studio/library/add/' . $entry->id));
+    }
+
+    /** The preview picture: the package's, or the one waiting for Add. */
+    public function actionPreviewImage(int $entryId): Response
+    {
+        $entry = $this->entry($entryId);
+        $file = $this->previewFile($entry, LibraryLink::state($entry)) ?? throw new NotFoundHttpException();
+
+        return $this->response->sendFile($file, 'preview.webp', ['inline' => true, 'mimeType' => 'image/webp'])
+            ->setCacheHeaders(0);
+    }
+
+    private const PREVIEW_WIDTH = 800;
+    private const MAX_PREVIEW = 8 * 1024 * 1024;
+
+    /** Where a preview waits before the package is in the library. */
+    private function pendingFile(Entry $entry): string
+    {
+        return Craft::$app->getPath()->getStoragePath() . '/site7-studio/library-previews/' . $entry->id . '.webp';
+    }
+
+    private function previewFile(Entry $entry, array $state): ?string
+    {
+        $file = $state['package'] ? $state['package']['dir'] . '/' . LibraryFolder::PREVIEW : $this->pendingFile($entry);
+
+        return is_file($file) ? $file : null;
+    }
+
+    private function previewImageUrl(Entry $entry): ?string
+    {
+        $file = $this->previewFile($entry, LibraryLink::state($entry));
+
+        return $file ? UrlHelper::cpUrl('site7-studio/library/preview-image/' . $entry->id, ['v' => filemtime($file)]) : null;
+    }
+
     private function page(Entry $entry, array $state, array $values, ?array $check): Response
     {
+        $this->view->registerAssetBundle(\site7\studio\assetbundles\LibraryPublishBundle::class);
+
         return $this->renderTemplate('site7-studio/library/publish', [
             'entry' => $entry,
             'state' => $state,
             'values' => $values,
             'check' => $check,
             'path' => LibraryFolder::path(),
+            'previewImage' => $this->previewImageUrl($entry),
+            'previewPage' => UrlHelper::siteUrl('site7-studio-preview/' . $entry->id),
             // Drafts of it: the library gets the published version
             'hasDrafts' => Entry::find()->draftOf($entry)->status(null)->exists(),
         ]);

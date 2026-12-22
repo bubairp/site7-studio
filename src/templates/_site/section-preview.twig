@@ -1,0 +1,14 @@
+{#
+ # A Saved Section on an empty page, for its library preview picture (docs/64 §5). saved: the Saved Section.
+ #}
+{% extends "_layouts/entry" %}
+
+{% block content %}
+	<div data-site7-preview>
+		{% include "_includes/matrix-container" with {
+			matrixContainer: saved.builderSavedRow,
+			cache_key: 'site7-preview-' ~ saved.id ~ '-' ~ saved.dateUpdated.timestamp,
+			psMarks: false,
+		} only %}
+	</div>
+{% endblock %}

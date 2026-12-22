@@ -243,6 +243,22 @@ class Site7Studio extends Plugin
             );
         }
 
+        // The page a library preview picture is taken from, on the site, for the library team (docs/64 §5)
+        \yii\base\Event::on(
+            UrlManager::class,
+            UrlManager::EVENT_REGISTER_SITE_URL_RULES,
+            function (RegisterUrlRulesEvent $event) {
+                $event->rules['site7-studio-preview/<entryId:\d+>'] = 'site7-studio/library-preview/show';
+            }
+        );
+        \yii\base\Event::on(
+            \craft\web\View::class,
+            \craft\web\View::EVENT_REGISTER_SITE_TEMPLATE_ROOTS,
+            function (\craft\events\RegisterTemplateRootsEvent $event) {
+                $event->roots['site7-studio-site'] = __DIR__ . '/templates/_site';
+            }
+        );
+
         // Register CP routes to point to our controllers instead of rendering templates directly
         \yii\base\Event::on(
             UrlManager::class,
@@ -255,6 +271,7 @@ class Site7Studio extends Plugin
                 $event->rules['site7-studio/sections/<type:section|card|template>/<handle:[a-z0-9\-]+>/image'] = 'site7-studio/section-library/image';
                 // Add / Update in library from an entry's Library box (docs/64), for the library team
                 $event->rules['site7-studio/library/add/<entryId:\d+>'] = 'site7-studio/library-publish/index';
+                $event->rules['site7-studio/library/preview-image/<entryId:\d+>'] = 'site7-studio/library-publish/preview-image';
                 // Without this explicit rule, Craft's CP falls back to
                 // rendering templates/settings.twig directly (since a matching
                 // template file exists), bypassing SettingsController
