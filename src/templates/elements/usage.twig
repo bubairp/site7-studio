@@ -1,0 +1,67 @@
+{#
+ # Elements → In use (ElementsController::actionUsage): the entries that have one element, by page.
+ #}
+{% extends "_layouts/cp" %}
+{% set title = '{name}: in use'|t('site7-studio', {name: elementType.name}) %}
+{% set selectedSubnavItem = "elements" %}
+{% set crumbs = [
+    {label: 'Elements'|t('site7-studio'), url: url('site7-studio/elements')},
+] %}
+
+{% block content %}
+    <p>
+        <a href="{{ url('site7-studio/elements') }}">← {{ 'Back to Elements'|t('site7-studio') }}</a>
+    </p>
+
+    <p class="light">
+        {{ '{count, plural, =0{Not used.} =1{Used once} other{Used # times}}'|t('site7-studio', {count: uses}) }}{% if uses %}{{ ', on {pages, plural, =1{one entry} other{# entries}}.'|t('site7-studio', {pages: total}) }}{% endif %}
+        {{ 'Each page counts the element wherever it is on it (in a column or an inner section). Drafts are marked; old revisions aren’t counted.'|t('site7-studio') }}
+        <span class="code">{{ elementType.handle }}</span>
+    </p>
+
+    {% if gone %}
+        <p class="light">{{ '{count, plural, =1{One more is} other{# more are}} on entries in the trash.'|t('site7-studio', {count: gone}) }}</p>
+    {% endif %}
+
+    {% if rows|length %}
+        <table class="data fullwidth">
+            <thead>
+                <tr>
+                    <th scope="col">{{ 'Entry'|t('site7-studio') }}</th>
+                    <th scope="col">{{ 'Section'|t('site7-studio') }}</th>
+                    <th scope="col" class="thin">{{ 'Times'|t('site7-studio') }}</th>
+                    <th scope="col" class="thin"></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in rows %}
+                    <tr>
+                        <th scope="row">
+                            {{ row.title ?: 'Untitled'|t('site7-studio') }}
+                            {% if row.draft %}
+                                <span class="status-label orange"><span class="status orange"></span><span class="status-label-text">{{ 'Draft'|t('site7-studio') }}</span></span>
+                            {% elseif row.revision %}
+                                <span class="status-label gray"><span class="status gray"></span><span class="status-label-text">{{ 'Revision'|t('site7-studio') }}</span></span>
+                            {% endif %}
+                        </th>
+                        <td>{{ row.section }}</td>
+                        <td class="thin">{{ row.count }}</td>
+                        <td class="thin nowrap">
+                            {% if row.url %}
+                                <a class="btn small" href="{{ row.url }}" aria-label="{{ 'Edit “{title}”'|t('site7-studio', {title: row.title}) }}">{{ 'Edit'|t('site7-studio') }}</a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% if total > rows|length %}
+            <p class="light">{{ 'The first {limit} of {total} entries (the most uses first).'|t('site7-studio', {limit: limit, total: total}) }}</p>
+        {% endif %}
+    {% else %}
+        {% include "site7-studio/_components/empty-state" with {
+            message: 'No entry has this element.',
+            icon: '🔍'
+        } only %}
+    {% endif %}
+{% endblock %}

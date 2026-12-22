@@ -237,6 +237,8 @@ class Site7Studio extends Plugin
                 // The Library's address opens Sections (the old package browser is gone)
                 $event->rules['site7-studio/library'] = 'site7-studio/section-library/index';
                 $event->rules['site7-studio/elements'] = 'site7-studio/elements/index';
+                // Elements → In use: the entries that have one element (?handle=elX)
+                $event->rules['site7-studio/elements/usage'] = 'site7-studio/elements/usage';
                 $event->rules['site7-studio/commerce'] = 'site7-studio/commerce/index';
                 // Library updates: the Theme and designs (docs/53)
                 $event->rules['site7-studio/update'] = 'site7-studio/updates/index';

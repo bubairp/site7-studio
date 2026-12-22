@@ -5,6 +5,7 @@ namespace site7\studio\controllers;
 use Craft;
 use craft\web\Controller;
 use site7\studio\models\Settings;
+use site7\studio\services\elements\ElementOwners;
 use site7\studio\services\elements\ElementSwitch;
 use site7\studio\services\elements\ElementSync;
 use site7\studio\Site7Studio;
@@ -62,6 +63,53 @@ class ElementsController extends Controller
                 && !in_array('elementsOff', Settings::overriddenKeys(), true),
         ]);
     }
+
+    /**
+     * Elements → In use: the entries that have an element (?handle=elX), each nested element walked up to its
+     * page, with how many times it is there. The same elements as the count on the Elements screen.
+     */
+    public function actionUsage(): Response
+    {
+        $handle = (string) $this->request->getQueryParam('handle', '');
+        $type = null;
+        foreach (ElementSwitch::elements() as $t) {
+            if ($t->handle === $handle) {
+                $type = $t;
+            }
+        }
+        if (!$type) {
+            throw new \yii\web\NotFoundHttpException('No such element.');
+        }
+
+        $ids = array_map('intval', ElementSwitch::usageQuery([(int) $type->id])->select(['entries.id'])->column());
+        $rootOf = ElementOwners::roots($ids);
+        $counts = ElementOwners::countByRoot($ids, $rootOf);
+        $described = ElementOwners::describe(array_keys($counts));
+        $rows = [];
+        $gone = 0;
+        foreach ($counts as $rootId => $count) {
+            if (!isset($described[$rootId])) {
+                // A page in the trash (its nested entries aren't yet)
+                $gone += $count;
+                continue;
+            }
+            $rows[] = $described[$rootId] + ['count' => $count];
+        }
+        $rows = ElementOwners::sortRows($rows);
+        $total = count($rows);
+
+        return $this->renderTemplate('site7-studio/elements/usage', [
+            'elementType' => ['handle' => $type->handle, 'name' => Craft::t('site', $type->name), 'icon' => $type->icon, 'color' => $type->color?->value],
+            'uses' => count($ids),
+            'rows' => array_slice($rows, 0, self::USAGE_LIMIT),
+            'total' => $total,
+            'limit' => self::USAGE_LIMIT,
+            'gone' => $gone,
+        ]);
+    }
+
+    /** At most this many pages on Elements → In use */
+    public const USAGE_LIMIT = 200;
 
     /** Adds a new element from the Theme, or updates a changed one. */
     public function actionApply(): ?Response

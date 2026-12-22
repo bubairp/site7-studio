@@ -16,7 +16,7 @@
         <input type="hidden" name="type" value="{{ type }}">
         <div class="search-container flex-grow texticon has-filter-btn">
             <span class="texticon-icon search icon" aria-hidden="true"></span>
-            <input type="search" name="q" class="clearable text fullwidth" value="{{ q }}"
+            <input type="search" name="q" class="clearable text fullwidth" value="{{ q }}" data-site7-library-search
                    placeholder="{{ 'Search'|t('site7-studio') }}" aria-label="{{ 'Search'|t('site7-studio') }}">
         </div>
     </form>
@@ -34,7 +34,7 @@
 
 {% block content %}
     {% if packages|length %}
-        <ul class="card-grid">
+        <ul class="card-grid" data-site7-library-cards>
             {% for package in packages %}
                 <li>
                     <div class="element card thumb-end">
@@ -53,7 +53,7 @@
                         </div>
                         <div class="card-main">
                             <div class="card-content">
-                                <div class="card-heading">
+                                <div class="card-heading" data-site7-search>
                                     {% if package.entry %}
                                         <a class="label-link" href="{{ package.entry.cpEditUrl }}">{{ package.title }}</a>
                                     {% else %}
@@ -62,10 +62,10 @@
                                 </div>
                                 {% if package.for %}
                                     {% set forSection = craft.app.entries.getSectionByHandle(package.for) %}
-                                    <p class="card-subtitle">{{ 'For {name} entries'|t('site7-studio', {name: forSection ? forSection.name : package.for}) }}</p>
+                                    <p class="card-subtitle" data-site7-search>{{ 'For {name} entries'|t('site7-studio', {name: forSection ? forSection.name : package.for}) }}</p>
                                 {% endif %}
-                                <p class="light card-subtitle">{{ lib.elementList(package.elements) }}</p>
-                                {% if package.description %}<p>{{ package.description }}</p>{% endif %}
+                                <p class="light card-subtitle" data-site7-search>{{ lib.elementList(package.elements) }}</p>
+                                {% if package.description %}<p data-site7-search>{{ package.description }}</p>{% endif %}
                                 {% if package.off|length and not package.entry %}
                                     <p class="warning has-icon">
                                         <span class="icon" aria-hidden="true"></span>
@@ -76,6 +76,17 @@
                                 <div class="site7-card-action flex flex-nowrap flex-gap-xs">
                                     {% if package.entry %}
                                         <a class="btn small" href="{{ package.entry.cpEditUrl }}">{{ 'Edit'|t('site7-studio') }}</a>
+                                        {% if canInstall %}
+                                            {# Soft-deletes (Craft's trash), and refuses while it's used: no confirm dialog #}
+                                            <form method="post" accept-charset="UTF-8" class="site7-inline-action-form">
+                                                {{ csrfInput() }}
+                                                {{ actionInput('site7-studio/section-library/remove') }}
+                                                {{ redirectInput(craft.app.request.url) }}
+                                                {{ hiddenInput('type', type) }}
+                                                {{ hiddenInput('handle', package.handle) }}
+                                                <button type="submit" class="btn small" aria-label="{{ 'Remove “{title}”'|t('site7-studio', {title: package.title}) }}">{{ 'Remove'|t('site7-studio') }}</button>
+                                            </form>
+                                        {% endif %}
                                     {% elseif canInstall and not package.off|length %}
                                         <form method="post" accept-charset="UTF-8" class="site7-inline-action-form">
                                             {{ csrfInput() }}
@@ -98,6 +109,13 @@
                 </li>
             {% endfor %}
         </ul>
+        {# Shown by library-search.js when typing hides every card #}
+        <div class="hidden" data-site7-library-nomatch>
+            {% include "site7-studio/_components/empty-state" with {
+                message: 'Nothing matches your search.',
+                icon: '🔍'
+            } only %}
+        </div>
     {% else %}
         {% include "site7-studio/_components/empty-state" with {
             message: q ? 'Nothing matches your search.' : ({card: 'No cards in the library yet.', template: 'No Entry templates in the library yet.'}[type] ?? 'No sections in the library yet.'),

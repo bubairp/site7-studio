@@ -93,15 +93,26 @@ final class ElementSwitch
             return [];
         }
 
-        return array_map('intval', (new Query())
+        return array_map('intval', self::usageQuery($typeIds)
             ->select(['entries.typeId', 'count' => 'COUNT(*)'])
+            ->groupBy(['entries.typeId'])
+            ->pairs()) + [];
+    }
+
+    /**
+     * The element entries usage() counts (alias "entries"), for a caller's own select: Elements → In use lists
+     * them by page (ElementOwners), so its numbers add up to the count.
+     *
+     * @param int[] $typeIds
+     */
+    public static function usageQuery(array $typeIds): Query
+    {
+        return (new Query())
             ->from(['entries' => Table::ENTRIES])
             ->innerJoin(['elements' => Table::ELEMENTS], '[[elements.id]] = [[entries.id]]')
             ->innerJoin(['owners' => Table::ELEMENTS], '[[owners.id]] = [[entries.primaryOwnerId]]')
             ->where(['entries.typeId' => $typeIds, 'elements.dateDeleted' => null, 'elements.draftId' => null, 'elements.revisionId' => null])
-            ->andWhere(['owners.draftId' => null, 'owners.revisionId' => null])
-            ->groupBy(['entries.typeId'])
-            ->pairs()) + [];
+            ->andWhere(['owners.draftId' => null, 'owners.revisionId' => null]);
     }
 
     /**

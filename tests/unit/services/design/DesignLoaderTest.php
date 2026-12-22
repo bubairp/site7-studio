@@ -111,4 +111,76 @@ class DesignLoaderTest extends Unit
         $this->assertNull(DesignLoader::previewHandle(substr($token, 0, -2) . 'xx'), 'tampered');
         $this->assertNull(DesignLoader::previewHandle(null));
     }
+
+    public function testPreviewPayloadCarriesTheExpiry(): void
+    {
+        $url = DesignLoader::previewUrl('canopy', 60, 'https://example.test/');
+        parse_str(parse_url($url, PHP_URL_QUERY), $query);
+        $payload = DesignLoader::previewPayload($query[DesignLoader::PREVIEW_PARAM]);
+
+        $this->assertSame('canopy', $payload['handle']);
+        $this->assertEqualsWithDelta(time() + 60, $payload['exp'], 2);
+        $this->assertNull(DesignLoader::previewPayload(DesignLoader::PREVIEW_EXIT), '"exit" is not a token');
+    }
+
+    public function testALinkSetsTheCookie(): void
+    {
+        $p = ['handle' => 'canopy', 'exp' => 2000];
+        $this->assertSame(
+            ['handle' => 'canopy', 'token' => 'T1', 'exp' => 2000, 'cookie' => 'set', 'exit' => false],
+            DesignLoader::previewChoice('T1', $p, null, null),
+        );
+        $this->assertSame('set', DesignLoader::previewChoice('T1', $p, 'T0', ['handle' => 'other', 'exp' => 9])['cookie'], 'a new link replaces an older preview');
+        $this->assertSame('canopy', DesignLoader::previewChoice('T1', $p, 'T0', ['handle' => 'other', 'exp' => 9])['handle'], 'the link wins over the cookie');
+        $this->assertNull(DesignLoader::previewChoice('T1', $p, 'T1', $p)['cookie'], 'the same token: the cookie is left alone');
+    }
+
+    public function testTheCookieKeepsThePreviewOnOtherPages(): void
+    {
+        $c = ['handle' => 'canopy', 'exp' => 2000];
+        $this->assertSame(
+            ['handle' => 'canopy', 'token' => 'T1', 'exp' => 2000, 'cookie' => null, 'exit' => false],
+            DesignLoader::previewChoice(null, null, 'T1', $c),
+        );
+        $this->assertSame('canopy', DesignLoader::previewChoice('expired-or-forged', null, 'T1', $c)['handle'], 'a bad link falls back to the cookie');
+    }
+
+    public function testAnInvalidCookieIsCleared(): void
+    {
+        $this->assertSame(
+            ['handle' => null, 'token' => null, 'exp' => null, 'cookie' => 'clear', 'exit' => false],
+            DesignLoader::previewChoice(null, null, 'old-token', null),
+        );
+        $this->assertSame(
+            ['handle' => null, 'token' => null, 'exp' => null, 'cookie' => null, 'exit' => false],
+            DesignLoader::previewChoice(null, null, null, null),
+            'no link, no cookie: nothing',
+        );
+        $this->assertNull(DesignLoader::previewChoice(null, null, '', null)['cookie']);
+    }
+
+    public function testExitClearsTheCookieAndRedirects(): void
+    {
+        $c = ['handle' => 'canopy', 'exp' => 2000];
+        $this->assertSame(
+            ['handle' => null, 'token' => null, 'exp' => null, 'cookie' => 'clear', 'exit' => true],
+            DesignLoader::previewChoice('exit', null, 'T1', $c),
+        );
+        $this->assertSame(['cookie' => null, 'exit' => true], array_intersect_key(DesignLoader::previewChoice('exit', null, null, null), ['cookie' => 0, 'exit' => 0]), 'no cookie: only the redirect');
+    }
+
+    public function testUrlWithoutTheParameter(): void
+    {
+        $this->assertSame('/about', DesignLoader::urlWithout('/about?site7Design=abc', 'site7Design'));
+        $this->assertSame('/about?a=1&b=2', DesignLoader::urlWithout('/about?a=1&site7Design=exit&b=2', 'site7Design'));
+        $this->assertSame('/about?a=1#top', DesignLoader::urlWithout('/about?a=1&site7Design=x#top', 'site7Design'));
+        $this->assertSame('/about', DesignLoader::urlWithout('/about', 'site7Design'));
+        $this->assertSame('/?site7DesignX=1', DesignLoader::urlWithout('/?site7DesignX=1', 'site7Design'), 'only that name');
+    }
+
+    public function testExitUrl(): void
+    {
+        $this->assertSame('/about?site7Design=exit', DesignLoader::exitUrl('/about?site7Design=abc'));
+        $this->assertSame('/about?a=1&site7Design=exit#x', DesignLoader::exitUrl('/about?a=1#x'));
+    }
 }

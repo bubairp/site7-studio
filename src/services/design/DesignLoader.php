@@ -24,7 +24,15 @@ use yii\base\Event;
  *
  * Which design a page request renders, first match wins:
  *   1. a signed preview link (?site7Design=…, previewUrl()): works without
- *      Dev Mode or a login, so a client can look before it's activated;
+ *      Dev Mode or a login, so a client can look before it's activated.
+ *      A valid token is also kept in an HttpOnly cookie until it expires,
+ *      so the links on the page stay in the design; ?site7Design=exit
+ *      clears the cookie and reloads the page without the parameter
+ *      (previewChoice()). While a signed preview is shown, the page gets
+ *      a bar at the top: "Previewing <name> · Activate · Exit"
+ *      (DesignPreviewBar);
+ *   1b. that cookie, on later page requests without the parameter, when
+ *      its token still validates (an expired or forged one is cleared);
  *   2. ?design=<handle> in Dev Mode;
  *   3. the activeDesign setting (project config; SITE7_DESIGN in .env
  *      overrides it through config/site7-studio.php);
@@ -45,6 +53,12 @@ class DesignLoader
     /** Query parameter of a signed preview link */
     public const PREVIEW_PARAM = 'site7Design';
 
+    /** ?site7Design=exit leaves a preview */
+    public const PREVIEW_EXIT = 'exit';
+
+    /** Cookie that keeps a signed preview's token for the next pages */
+    public const PREVIEW_COOKIE = 'site7Design';
+
     /** The handle meaning "the site's own templates" */
     public const DEFAULT_HANDLE = 'default';
 
@@ -61,12 +75,24 @@ class DesignLoader
         }
 
         $settings = Site7Studio::getInstance()?->getSettings();
+        $param = $request->getQueryParam(self::PREVIEW_PARAM);
+        $cookie = $request->getCookies()->getValue(self::PREVIEW_COOKIE);
+        $choice = self::previewChoice($param, self::previewPayload($param), $cookie, self::previewPayload($cookie));
+        self::applyPreviewCookie($choice);
+        if ($choice['exit']) {
+            self::redirectOnExit();
+        }
         [$handle, $preview] = self::resolve(
-            self::previewHandle($request->getQueryParam(self::PREVIEW_PARAM)),
+            $choice['handle'],
             $request->getQueryParam('design'),
             Craft::$app->getConfig()->getGeneral()->devMode,
             $settings->activeDesign ?? null,
         );
+        // The bar only for a signed preview (not Dev Mode's ?design=) of a design this site has
+        $signed = $choice['handle'] !== null && $handle === $choice['handle'] && DesignPaths::exists($handle);
+        if ($signed) {
+            DesignPreviewBar::register($handle);
+        }
         if ($handle === null) {
             // ?design=default while another design is active: the site's own
             // templates, kept out of the caches like any preview
@@ -283,15 +309,144 @@ class DesignLoader
     /** The handle in a signed preview token, if the signature holds and it hasn't expired. */
     public static function previewHandle(mixed $token, ?int $now = null): ?string
     {
-        if (!is_string($token) || $token === '') {
+        return self::previewPayload($token, $now)['handle'] ?? null;
+    }
+
+    /**
+     * A signed preview token's design and expiry (a Unix time), if the
+     * signature holds, it hasn't expired and it names a design.
+     *
+     * @return array{handle: string, exp: int}|null
+     */
+    public static function previewPayload(mixed $token, ?int $now = null): ?array
+    {
+        if (!is_string($token) || $token === '' || $token === self::PREVIEW_EXIT) {
             return null;
         }
         $data = Craft::$app->getSecurity()->validateData($token);
         $payload = is_string($data) ? json_decode($data, true) : null;
-        if (!is_array($payload) || ($payload['exp'] ?? 0) < ($now ?? time())) {
+        if (!is_array($payload) || !is_int($payload['exp'] ?? null) || $payload['exp'] < ($now ?? time())) {
             return null;
         }
+        $handle = self::validHandle($payload['h'] ?? null);
 
-        return self::validHandle($payload['h'] ?? null);
+        return $handle === null ? null : ['handle' => $handle, 'exp' => $payload['exp']];
+    }
+
+    /**
+     * What a page request does with a preview link and the preview cookie.
+     * Pure: the payloads are previewPayload()'s for each (null: not a valid
+     * token). In order:
+     *   - ?site7Design=exit: no preview, the cookie cleared, a redirect to
+     *     the page without the parameter;
+     *   - a valid ?site7Design= token: that design, kept in the cookie
+     *     (set again only when it is another token);
+     *   - a valid cookie: its design (an invalid parameter is ignored);
+     *   - a cookie that no longer validates (expired, another site's key):
+     *     cleared;
+     *   - otherwise nothing.
+     *
+     * @param array{handle: string, exp: int}|null $paramPayload
+     * @param array{handle: string, exp: int}|null $cookiePayload
+     * @return array{handle: ?string, token: ?string, exp: ?int, cookie: ?string, exit: bool}
+     *         cookie: 'set', 'clear' or null (leave it)
+     */
+    public static function previewChoice(mixed $param, ?array $paramPayload, mixed $cookieToken, ?array $cookiePayload): array
+    {
+        $none = ['handle' => null, 'token' => null, 'exp' => null, 'cookie' => null, 'exit' => false];
+        $hasCookie = is_string($cookieToken) && $cookieToken !== '';
+        if ($param === self::PREVIEW_EXIT) {
+            return array_merge($none, ['cookie' => $hasCookie ? 'clear' : null, 'exit' => true]);
+        }
+        if ($paramPayload !== null && is_string($param)) {
+            return [
+                'handle' => $paramPayload['handle'],
+                'token' => $param,
+                'exp' => $paramPayload['exp'],
+                'cookie' => $param === $cookieToken ? null : 'set',
+                'exit' => false,
+            ];
+        }
+        if ($cookiePayload !== null && $hasCookie) {
+            return array_merge($none, ['handle' => $cookiePayload['handle'], 'token' => $cookieToken, 'exp' => $cookiePayload['exp']]);
+        }
+
+        return array_merge($none, ['cookie' => $hasCookie ? 'clear' : null]);
+    }
+
+    /**
+     * $url without the query parameter $param (the rest of the query and a
+     * #fragment kept). Pure.
+     */
+    public static function urlWithout(string $url, string $param): string
+    {
+        $fragment = '';
+        if (($hash = strpos($url, '#')) !== false) {
+            $fragment = substr($url, $hash);
+            $url = substr($url, 0, $hash);
+        }
+        $q = strpos($url, '?');
+        if ($q === false) {
+            return $url . $fragment;
+        }
+        $kept = array_filter(explode('&', substr($url, $q + 1)), function(string $pair) use ($param) {
+            $name = urldecode(explode('=', $pair, 2)[0]);
+
+            return $pair !== '' && $name !== $param;
+        });
+
+        return substr($url, 0, $q) . ($kept ? '?' . implode('&', $kept) : '') . $fragment;
+    }
+
+    /** $url with ?site7Design=exit in place of a preview token: the bar's Exit. Pure. */
+    public static function exitUrl(string $url): string
+    {
+        $url = self::urlWithout($url, self::PREVIEW_PARAM);
+        $fragment = '';
+        if (($hash = strpos($url, '#')) !== false) {
+            $fragment = substr($url, $hash);
+            $url = substr($url, 0, $hash);
+        }
+
+        return $url . (str_contains($url, '?') ? '&' : '?') . self::PREVIEW_PARAM . '=' . self::PREVIEW_EXIT . $fragment;
+    }
+
+    /** Sets or clears the preview cookie as previewChoice() decided. */
+    private static function applyPreviewCookie(array $choice): void
+    {
+        $cookies = Craft::$app->getResponse()->getCookies();
+        if ($choice['cookie'] === 'set') {
+            $cookies->add(new \yii\web\Cookie(Craft::cookieConfig([
+                'name' => self::PREVIEW_COOKIE,
+                'value' => $choice['token'],
+                'expire' => $choice['exp'],
+                'path' => '/',
+                'httpOnly' => true,
+                'sameSite' => \yii\web\Cookie::SAME_SITE_LAX,
+            ])));
+        } elseif ($choice['cookie'] === 'clear') {
+            $cookies->remove(new \yii\web\Cookie(Craft::cookieConfig([
+                'name' => self::PREVIEW_COOKIE,
+                'path' => '/',
+                'httpOnly' => true,
+                'sameSite' => \yii\web\Cookie::SAME_SITE_LAX,
+            ])));
+        }
+    }
+
+    /**
+     * ?site7Design=exit: the page again without the parameter, once Craft
+     * runs the request's action (a page request's templates/render or an
+     * element's route). Not redirected (an error page): the cookie is still
+     * cleared and the active design shown.
+     */
+    private static function redirectOnExit(): void
+    {
+        $target = self::urlWithout(Craft::$app->getRequest()->getUrl(), self::PREVIEW_PARAM);
+        Event::on(\yii\base\Application::class, \yii\base\Application::EVENT_BEFORE_ACTION, function(\yii\base\ActionEvent $event) use ($target) {
+            $event->isValid = false;
+            Craft::$app->getResponse()->getHeaders()->set('Cache-Control', 'no-store');
+            Craft::$app->getResponse()->redirect($target !== '' ? $target : '/');
+        });
     }
 }

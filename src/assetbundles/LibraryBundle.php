@@ -5,7 +5,7 @@ namespace site7\studio\assetbundles;
 use craft\web\AssetBundle;
 
 /**
- * Library page asset bundle: the shared Studio CSS.
+ * Library page asset bundle: the shared Studio CSS, and the search box that filters the cards as you type.
  */
 class LibraryBundle extends AssetBundle
 {
@@ -15,6 +15,10 @@ class LibraryBundle extends AssetBundle
 
         $this->depends = [
             Site7StudioBundle::class,
+        ];
+
+        $this->js = [
+            'js/library-search.js',
         ];
 
         parent::init();

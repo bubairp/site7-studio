@@ -7,6 +7,7 @@ use craft\web\Controller;
 use site7\studio\services\elements\ElementSwitch;
 use site7\studio\services\sections\LibraryFolder;
 use site7\studio\services\sections\PackageInstaller;
+use site7\studio\services\sections\PackageUsage;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
 
@@ -76,6 +77,44 @@ class SectionLibraryController extends Controller
             $message .= ' ' . Craft::t('site7-studio', 'To check: {list}', ['list' => implode(' ', $result['todo'])]);
         }
         Craft::$app->getSession()->setNotice($message);
+
+        return $this->redirectToPostedUrl();
+    }
+
+    /**
+     * Removes an installed package: its Saved Section / Custom Card / Entry template goes to Craft's trash (it can
+     * be restored from there), unless something uses it (PackageUsage), when nothing changes and the flash says
+     * where. The same permission as Install.
+     */
+    public function actionRemove(): ?Response
+    {
+        $this->requirePostRequest();
+        $this->requirePermission('managePackages');
+        $request = Craft::$app->getRequest();
+        $type = LibraryFolder::type($request->getRequiredBodyParam('type'));
+        $handle = (string) $request->getRequiredBodyParam('handle');
+        if (!LibraryFolder::validHandle($handle)) {
+            throw new NotFoundHttpException('No such package.');
+        }
+        $entry = LibraryFolder::installed($type, $handle);
+        if (!$entry) {
+            Craft::$app->getSession()->setError(Craft::t('site7-studio', 'It isn’t installed.'));
+
+            return $this->redirectToPostedUrl();
+        }
+
+        $usedOn = (new PackageUsage())->usedOn($type, $entry);
+        if ($usedOn) {
+            Craft::$app->getSession()->setError(PackageUsage::refusal($usedOn));
+
+            return $this->redirectToPostedUrl();
+        }
+        if (!Craft::$app->getElements()->deleteElement($entry)) {
+            Craft::$app->getSession()->setError(Craft::t('site7-studio', '“{title}” couldn’t be removed.', ['title' => $entry->title]));
+
+            return $this->redirectToPostedUrl();
+        }
+        Craft::$app->getSession()->setNotice(Craft::t('site7-studio', '“{title}” removed. It’s in the trash, where it can be restored.', ['title' => $entry->title]));
 
         return $this->redirectToPostedUrl();
     }

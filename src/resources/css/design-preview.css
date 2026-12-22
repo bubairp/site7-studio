@@ -1,0 +1,64 @@
+/*
+ * The design preview bar (DesignPreviewBar): a small pill fixed at the bottom left, above the page, so
+ * a header that is absolute or fixed at the top (as the Site7 Theme's is) can't hide it. Page Studio's
+ * launcher sits at the bottom centre for editors; on narrow screens the pill moves up above it. The
+ * system colours CanvasText / Canvas give a pill in the opposite of the browser's colour scheme,
+ * whatever the design's palette is.
+ */
+.site7-design-preview {
+    position: fixed;
+    left: max(16px, env(safe-area-inset-left));
+    bottom: max(16px, env(safe-area-inset-bottom));
+    z-index: 2147482000;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    max-width: calc(100vw - 32px);
+    margin: 0;
+    padding: 8px 16px;
+    border-radius: 999px;
+    background: CanvasText;
+    color: Canvas;
+    box-shadow: 0 4px 16px color-mix(in srgb, CanvasText 30%, transparent);
+    font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+@media (max-width: 720px) {
+    .site7-design-preview {
+        bottom: calc(max(16px, env(safe-area-inset-bottom)) + 64px);
+    }
+}
+.site7-design-preview p {
+    margin: 0;
+    color: inherit;
+    font: inherit;
+}
+
+.site7-design-preview strong {
+    font-weight: 600;
+}
+
+.site7-design-preview__link,
+.site7-design-preview__link:visited {
+    color: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.site7-design-preview__link:hover {
+    text-decoration-thickness: 2px;
+}
+
+.site7-design-preview__link:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+    border-radius: 2px;
+}
+
+@media print {
+    .site7-design-preview {
+        display: none;
+    }
+}

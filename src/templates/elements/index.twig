@@ -20,7 +20,7 @@
 
 {% macro used(row) %}
     {% if row.used %}
-        {{ '{count, plural, =1{once} other{# times}}'|t('site7-studio', { count: row.used }) }}
+        <a href="{{ url('site7-studio/elements/usage', {handle: row.handle}) }}" title="{{ 'Where it is used'|t('site7-studio') }}">{{ '{count, plural, =1{once} other{# times}}'|t('site7-studio', { count: row.used }) }}</a>
         {% if not row.on %}<span class="light">· {{ 'stays where it is, can’t be added'|t('site7-studio') }}</span>{% endif %}
     {% else %}
         <span class="light">{{ 'not used'|t('site7-studio') }}</span>
