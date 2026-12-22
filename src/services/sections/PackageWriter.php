@@ -58,8 +58,14 @@ final class PackageWriter
             } catch (\Throwable) {
             }
         }
+        // The preview screenshot is kept too: make it again when the package looks different
+        $preview = $this->dir . '/' . LibraryFolder::PREVIEW;
+        $previewData = is_file($preview) ? file_get_contents($preview) : null;
         FileHelper::removeDirectory($this->dir);
         FileHelper::createDirectory($this->dir . '/images');
+        if ($previewData !== null && $previewData !== false) {
+            file_put_contents($preview, $previewData);
+        }
         $this->images = $this->elements = $this->requires = $this->leftOut = [];
 
         $section = $root->getSection()?->handle;

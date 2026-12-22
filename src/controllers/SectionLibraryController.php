@@ -41,7 +41,7 @@ class SectionLibraryController extends Controller
                 'version' => (string) ($m['version'] ?? ''),
                 'elements' => $m['elements'] ?? [],
                 'off' => array_values(array_intersect($m['elements'] ?? [], $off)),
-                'hasImage' => !empty($m['images']),
+                'hasImage' => LibraryFolder::picture($package) !== null,
                 'entry' => $installed[$package['handle']] ?? null,
                 'for' => $type === 'template' ? (string) ($this->templateFor($package['dir']) ?? '') : '',
             ];
@@ -133,7 +133,7 @@ class SectionLibraryController extends Controller
                 'handle' => $package['handle'],
                 'title' => (string) ($m['title'] ?? $package['handle']),
                 'category' => (string) ($m['category'] ?? ''),
-                'image' => empty($m['images']) ? null : \craft\helpers\UrlHelper::cpUrl("site7-studio/sections/$type/{$package['handle']}/image"),
+                'image' => LibraryFolder::picture($package) === null ? null : \craft\helpers\UrlHelper::cpUrl("site7-studio/sections/$type/{$package['handle']}/image"),
                 'installed' => isset($installed[$package['handle']]),
                 'off' => (bool) array_intersect($m['elements'] ?? [], $off),
             ];
@@ -210,7 +210,7 @@ class SectionLibraryController extends Controller
     public function actionImage(string $type, string $handle): Response
     {
         $package = LibraryFolder::find(LibraryFolder::type($type), $handle) ?? throw new NotFoundHttpException();
-        $file = (string) ($package['manifest']['images'][0]['file'] ?? '');
+        $file = (string) LibraryFolder::picture($package);
         $path = realpath($package['dir'] . '/' . $file);
         if ($file === '' || !$path || !str_starts_with($path, realpath($package['dir']) . DIRECTORY_SEPARATOR) || !is_file($path)) {
             throw new NotFoundHttpException();

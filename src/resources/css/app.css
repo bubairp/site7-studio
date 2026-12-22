@@ -57,21 +57,29 @@
     margin: 0 0 12px 0;
 }
 
-/* ----- Library (Sections, Cards): fallback when a package has no preview image ----- */
-/* Craft's own asset thumb has nothing to fall back to when there's no image. */
-.card.thumb-end .thumb.site7-thumb-fallback {
+/* ----- Library (Sections, Cards, Templates): the package's preview across the top of its card ----- */
+/* A screenshot of the package (preview.webp) or its first picture; a plain box when it has neither. */
+.site7-card-preview {
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    background: var(--gray-050);
+    border-bottom: 1px solid var(--gray-100);
+}
+
+/* The whole width shows; a tall section is cut at the bottom, a short one sits at the top */
+.site7-card-preview img {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.site7-card-preview--none {
     display: flex;
     align-items: center;
     justify-content: center;
-    background: var(--gray-050);
     color: var(--gray-400);
+    font-size: 12px;
 }
-
-.card.thumb-end .thumb.site7-thumb-fallback::after {
-    content: "No preview";
-    font-size: 11px;
-}
-
 .site7-card-action {
     margin-top: 8px;
 }

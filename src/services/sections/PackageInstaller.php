@@ -117,6 +117,22 @@ final class PackageInstaller
         return ['entry' => $entry, 'todo' => array_values(array_unique($this->todo))];
     }
 
+    /**
+     * A package's rows as the value of a page's builder field (Containers), without saving
+     * anything but its pictures (in the Library folder, as install does). For previews:
+     * a scratch page shows the package the way a page would.
+     */
+    public function rowValues(string $dir): array
+    {
+        $this->dir = rtrim($dir, '/');
+        $this->n = $this->links = 0;
+        $this->todo = [];
+        $this->assets = [];
+        $content = Json::decode((string) file_get_contents($this->dir . '/content.json'));
+
+        return $this->list($content['rows'] ?? []);
+    }
+
     private function manifest(string $dir): array
     {
         $file = rtrim($dir, '/') . '/manifest.json';

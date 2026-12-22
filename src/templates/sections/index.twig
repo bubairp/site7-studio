@@ -37,7 +37,7 @@
         <ul class="card-grid" data-site7-library-cards>
             {% for package in packages %}
                 <li>
-                    <div class="element card thumb-end">
+                    <div class="element card site7-library-card">
                         <div class="card-titlebar">
                             {% if package.entry %}
                                 <span class="status-label teal">
@@ -49,6 +49,13 @@
                                     <span class="status gray"></span>
                                     <span class="status-label-text">{{ 'Not installed'|t('site7-studio') }}</span>
                                 </span>
+                            {% endif %}
+                        </div>
+                        <div class="site7-card-preview{{ package.hasImage ? '' : ' site7-card-preview--none' }}">
+                            {% if package.hasImage %}
+                                <img src="{{ url('site7-studio/sections/' ~ type ~ '/' ~ package.handle ~ '/image') }}" alt="{{ 'Preview of {title}'|t('site7-studio', {title: package.title}) }}" loading="lazy">
+                            {% else %}
+                                <span>{{ 'No preview'|t('site7-studio') }}</span>
                             {% endif %}
                         </div>
                         <div class="card-main">
@@ -98,11 +105,6 @@
                                         </form>
                                     {% endif %}
                                 </div>
-                            </div>
-                            <div class="thumb{{ package.hasImage ? '' : ' site7-thumb-fallback' }}">
-                                {% if package.hasImage %}
-                                    <img src="{{ url('site7-studio/sections/' ~ type ~ '/' ~ package.handle ~ '/image') }}" alt="" loading="lazy">
-                                {% endif %}
                             </div>
                         </div>
                     </div>

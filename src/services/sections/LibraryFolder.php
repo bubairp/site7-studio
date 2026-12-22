@@ -72,6 +72,23 @@ final class LibraryFolder
         return self::$cache[$type] ?? [];
     }
 
+    /** A screenshot of the package as a page shows it (made by the library's preview script), shown first when there is one. */
+    public const PREVIEW = 'preview.webp';
+
+    /**
+     * The picture a package's card shows, relative to its folder: the preview screenshot when there is one,
+     * else the first of its own pictures; null when it has neither.
+     */
+    public static function picture(array $package): ?string
+    {
+        if (is_file(rtrim((string) $package['dir'], '/') . '/' . self::PREVIEW)) {
+            return self::PREVIEW;
+        }
+        $file = (string) ($package['manifest']['images'][0]['file'] ?? '');
+
+        return $file !== '' ? $file : null;
+    }
+
     public static function find(string $type, string $handle): ?array
     {
         foreach (self::packages($type) as $package) {
