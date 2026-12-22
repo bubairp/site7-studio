@@ -5,6 +5,7 @@ namespace site7\studio\console\controllers;
 use craft\console\Controller;
 use site7\studio\services\features\FeatureBuilder;
 use site7\studio\services\features\FeatureCatalog;
+use site7\studio\services\features\FeatureInstaller;
 use site7\studio\services\sections\PackageVersion;
 use yii\console\ExitCode;
 use yii\helpers\Console;
@@ -16,15 +17,85 @@ use yii\helpers\Console;
  *   php craft site7-studio/features/check <handle>
  *   php craft site7-studio/features/build <handle> [--version=1.0.1]
  *   php craft site7-studio/features/build-all
+ *
+ * And for any site (docs/65 §3), where admin changes are allowed:
+ *
+ *   php craft site7-studio/features/install <handle> [--samples=0] [--dry-run]
  */
 class FeaturesController extends Controller
 {
     /** The new version; empty: the library's version when the package has no schema yet, else its next patch */
     public string $version = '';
 
+    /** install / import-content: with the sample entries (1) or the list page only (0) */
+    public int $samples = 1;
+    /** install: only say what it would do */
+    public bool $dryRun = false;
+
     public function options($actionID): array
     {
-        return array_merge(parent::options($actionID), $actionID === 'build' ? ['version'] : []);
+        return array_merge(parent::options($actionID), match ($actionID) {
+            'build' => ['version'],
+            'install' => ['samples', 'dryRun'],
+            'import-content' => ['samples'],
+            default => [],
+        });
+    }
+
+    /** Installs a feature from the library on this site (docs/65 §3) */
+    public function actionInstall(string $handle): int
+    {
+        $feature = $this->feature($handle);
+        if (!$feature) {
+            return ExitCode::DATAERR;
+        }
+        $installer = new FeatureInstaller();
+        $check = $installer->check($feature);
+        $title = (string) ($feature['manifest']['title'] ?? $handle);
+        $this->stdout(sprintf("%s %s: %d parts to add (%d here already), %d entries, %d pictures, list page: %s, menu link: %s, templates: %s\n",
+            $title, $feature['manifest']['version'] ?? '', $check['create'], $check['reuse'], $check['entries'], $check['pictures'],
+            $check['listPage'] ?? '-', $check['menu'] ?? '-', implode(', ', $check['templates']) ?: '-'));
+        foreach ($check['notes'] as $note) {
+            $this->stdout("  Note: $note\n", Console::FG_YELLOW);
+        }
+        if ($check['errors']) {
+            foreach ($check['errors'] as $error) {
+                $this->stderr("  $error\n", Console::FG_RED);
+            }
+
+            return ExitCode::UNSPECIFIED_ERROR;
+        }
+        if ($this->dryRun) {
+            $this->stdout("Dry run: nothing changed.\n");
+
+            return ExitCode::OK;
+        }
+        try {
+            $result = $installer->install($feature, (bool) $this->samples, fn (string $line) => $this->stdout("  $line\n"));
+        } catch (\Throwable $e) {
+            $this->stderr("Not installed: {$e->getMessage()}\n", Console::FG_RED);
+
+            return ExitCode::UNSPECIFIED_ERROR;
+        }
+        foreach (array_diff($result['notes'], $check['notes']) as $note) {
+            $this->stdout("  Note: $note\n", Console::FG_YELLOW);
+        }
+        $this->stdout("$title installed.\n", Console::FG_GREEN);
+
+        return ExitCode::OK;
+    }
+
+    /** Used by install, in a process of its own: the feature's content (prints a report line) */
+    public function actionImportContent(string $handle): int
+    {
+        $feature = $this->feature($handle);
+        if (!$feature) {
+            return ExitCode::DATAERR;
+        }
+        $counts = (new FeatureInstaller())->importContentHere($feature, (bool) $this->samples);
+        $this->stdout(FeatureInstaller::REPORT_PREFIX . json_encode($counts) . "\n");
+
+        return ExitCode::OK;
     }
 
     /** What would go, and whether it changed since the library's version */

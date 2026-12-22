@@ -182,7 +182,7 @@ final class FeatureCatalog
         return $errors;
     }
 
-    private static function list(mixed $value): array
+    public static function list(mixed $value): array
     {
         return is_array($value) && array_is_list($value) ? $value : [];
     }

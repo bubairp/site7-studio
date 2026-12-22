@@ -1,5 +1,5 @@
 {#
- # Library → a feature (docs/65): what it adds to a site and what this site has of it. Read-only for now.
+ # Library → a feature (docs/65): what it adds to a site and what this site has of it; Install… for admins (§3).
  #}
 {% extends "_layouts/cp" %}
 {% set selectedSubnavItem = "library" %}
@@ -19,6 +19,9 @@
 {% endblock %}
 
 {% block actionButton %}
+    {% if currentUser.admin and status.state == 'none' and not feature.errors|length %}
+        <a href="{{ url('site7-studio/features/' ~ feature.handle ~ '/install') }}" class="btn submit">{{ 'Install…'|t('site7-studio') }}</a>
+    {% endif %}
     {% if canMake %}
         <a href="{{ url('site7-studio/features/' ~ feature.handle ~ '/edit') }}" class="btn submit">{{ 'Update in library…'|t('site7-studio') }}</a>
     {% endif %}

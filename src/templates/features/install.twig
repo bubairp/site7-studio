@@ -1,0 +1,63 @@
+{#
+ # Library → a feature → Install (docs/65 §3): what it adds to this site and what stops it. Installing runs in the
+ # background (the job page shows each step); a backup is taken first and put back when a step fails.
+ #}
+{% extends "_layouts/cp" %}
+{% import "_includes/forms" as forms %}
+{% set selectedSubnavItem = "library" %}
+{% set title = 'Install “{title}”'|t('site7-studio', {title: title}) %}
+{% set crumbs = [
+    { label: 'Library'|t('site7-studio'), url: url('site7-studio/sections') },
+    { label: 'Features'|t('site7-studio'), url: url('site7-studio/features') },
+    { label: feature.manifest.title ?? feature.handle, url: url('site7-studio/features/' ~ feature.handle) },
+] %}
+
+{% block sidebar %}
+    {% include "site7-studio/_components/sidebar" with { selectedItem: 'features' } only %}
+{% endblock %}
+
+{% block content %}
+    <div class="readable site7-publish">
+        <h2>{{ 'What it adds'|t('site7-studio') }}</h2>
+        <ul class="site7-package-facts">
+            <li>{{ '{n} sections, entry types and fields ({here} here already)'|t('site7-studio', {n: check.create, here: check.reuse}) }}</li>
+            <li>{{ '{n} sample entries, {p} pictures'|t('site7-studio', {n: check.entries, p: check.pictures}) }}</li>
+            {% if check.listPage %}
+                <li>{{ check.keepsPage
+                    ? 'List page: this site’s own is kept'|t('site7-studio')
+                    : 'List page “{title}”'|t('site7-studio', {title: check.listPage}) }}</li>
+            {% endif %}
+            {% if check.menu %}<li>{{ 'Main menu link “{label}”'|t('site7-studio', {label: check.menu}) }}</li>{% endif %}
+            {% if check.templates|length %}
+                <li>{{ 'Entry templates, switched on: {list}'|t('site7-studio', {list: check.templates|join(', ')}) }}</li>
+            {% endif %}
+        </ul>
+
+        {% if check.notes|length %}
+            <h2>{{ 'Good to know'|t('site7-studio') }}</h2>
+            <ul class="site7-package-facts">
+                {% for note in check.notes %}<li>{{ note }}</li>{% endfor %}
+            </ul>
+        {% endif %}
+
+        {% if check.errors|length %}
+            <h2>{{ 'It can’t be installed'|t('site7-studio') }}</h2>
+            <ul class="errors">
+                {% for error in check.errors %}<li>{{ error }}</li>{% endfor %}
+            </ul>
+        {% else %}
+            <form method="post" accept-charset="UTF-8">
+                {{ csrfInput() }}
+                {{ forms.checkboxField({
+                    label: 'With sample entries'|t('site7-studio'),
+                    instructions: 'Its sample entries and their pictures. Off: only the list page comes, and the sections start empty.'|t('site7-studio'),
+                    name: 'samples',
+                    checked: true,
+                }) }}
+                <p class="light">{{ 'A backup of the database and the project config is taken first. On dev or staging: deploy afterwards to bring it live.'|t('site7-studio') }}</p>
+                <button type="submit" class="btn submit">{{ 'Install'|t('site7-studio') }}</button>
+                <a class="btn" href="{{ url('site7-studio/features/' ~ feature.handle) }}">{{ 'Cancel'|t('site7-studio') }}</a>
+            </form>
+        {% endif %}
+    </div>
+{% endblock %}

@@ -5,6 +5,8 @@ namespace site7\studio\controllers;
 use Craft;
 use craft\web\Controller;
 use site7\studio\services\features\FeatureCatalog;
+use site7\studio\services\features\FeatureInstaller;
+use site7\studio\Site7Studio;
 use site7\studio\services\features\FeatureStatus;
 use site7\studio\services\sections\LibraryFolder;
 use site7\studio\services\sections\LibraryMakers;
@@ -12,8 +14,8 @@ use yii\web\NotFoundHttpException;
 use yii\web\Response;
 
 /**
- * Library → Features (docs/65): the site features in the library and whether this site has them. Read-only for
- * now; Install, Update and Uninstall come in later steps.
+ * Library → Features (docs/65): the site features in the library, whether this site has them, and Install (§3).
+ * Update and Uninstall come in later steps.
  */
 class FeaturesController extends Controller
 {
@@ -66,6 +68,40 @@ class FeaturesController extends Controller
             'status' => FeatureStatus::of($feature),
             'hasImage' => is_file($feature['dir'] . '/' . LibraryFolder::PREVIEW),
             'canMake' => LibraryMakers::current(),
+        ]);
+    }
+
+    /**
+     * Install (docs/65 §3), admins only. GET: what it would add and what stops it, with "With sample entries".
+     * POST: runs site7-studio/features/install in the background (the job page shows its lines).
+     */
+    public function actionInstall(string $handle): Response
+    {
+        $this->requireAdmin();
+        $feature = FeatureCatalog::find($handle) ?? throw new NotFoundHttpException('No such feature.');
+        $check = (new FeatureInstaller())->check($feature);
+        $title = (string) ($feature['manifest']['title'] ?? $handle);
+
+        if ($this->request->getIsPost()) {
+            if ($check['errors']) {
+                $this->setFailFlash(implode(' ', $check['errors']));
+
+                return $this->redirect("site7-studio/features/{$handle}/install");
+            }
+            $samples = (bool) $this->request->getBodyParam('samples');
+            $id = Site7Studio::getInstance()->commandJobs->start(
+                "Install {$title}",
+                ['site7-studio/features/install', $handle, '--samples=' . ($samples ? 1 : 0), '--interactive=0'],
+                ['label' => $title, 'url' => "site7-studio/features/{$handle}"]
+            );
+
+            return $this->redirect("site7-studio/jobs/{$id}");
+        }
+
+        return $this->renderTemplate('site7-studio/features/install', [
+            'feature' => $feature,
+            'title' => $title,
+            'check' => $check,
         ]);
     }
 

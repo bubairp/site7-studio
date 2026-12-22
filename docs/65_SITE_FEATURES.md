@@ -159,11 +159,49 @@ The 8 packages at 1.0.0: Blog 3.3 MB, Case Studies 3.1 MB, Gallery 16 MB (a 10 M
 Portfolio 5.4 MB, Pricing 0.2 MB, Shop 15 MB, Testimonials 2.3 MB. Pricing has no list page: its preview was taken
 from /price.
 
-## 3. Plan (next steps)
+## 3. Installing a feature on a site (step 3, done)
+
+Admins, where admin changes are allowed (dev / staging; deploy brings it live). A feature's page → **Install…**
+(shown while it isn't installed) → a check screen: what it adds, notes, what stops it, and **With sample entries**
+(on by default; off: only its list page comes and its sections start empty). Install runs in the background
+(`site7-studio/features/install`, the job page shows each step). Console:
+`php craft site7-studio/features/install <handle> [--samples=0] [--dry-run]`.
+
+The check (`FeatureInstaller::check`, nothing changes) stops it when: the package has no schema / content, admin
+changes are off, it (or some of its sections) is here already, the site lacks a part it `needs` from the theme
+(update the theme first), or a handle is taken by something else. Notes (not stopping it): a feature it uses isn't
+installed (that part stays empty), the site has its own page at the list page's slug (kept; the package's isn't
+added), an Entry template isn't in the library.
+
+Install, in order:
+
+1. Backup: `storage/site7-studio/feature-backups/<date>-<handle>/` (database + `config/project`); a failed step puts
+   it back (`restore()`; tested on kit-test).
+2. Its own sections, entry types and fields (`ThemeSchemaService::install`).
+3. Its sections in the Entries sidebar, after the last item under their heading (heading added when missing; a
+   section listed already is moved with its columns).
+4. Content, in a process of its own (`features/import-content`, so the new sections are loaded):
+   `SiteKitContent::import` with only the IDs that should come: the list page (unless the site has one) and, with
+   samples, its sections' entries, with everything nested in them and the pictures, categories and tags they
+   use. Links to another feature (a post's author in People) go in when both ends are here, so installing People
+   after Blog fills in the authors.
+5. Main menu (`headerMenu`) link to the list page, when the manifest has a menu label.
+6. Entry templates from the library: installed when missing, switched on.
+7. Record: project config `site7Features.<handle>` (version, fingerprint, samples, menu item) for Update (step 5).
+
+**Base theme without a feature.** Twig's `entry.industry ?? null` throws on a site where no layout has an
+`industry` field. Shared templates read feature fields through `fieldValue(element, 'handle')` (null when the
+element's layout lacks it): `elEntryBanner` (categories, industry, author / lead), `elFeatureGrid`
+(productDiscription). A feature's own templates only render its entries and read fields directly.
+
+Tested on kit-test (a copy of the engine as a client site: no library makers, library read-only, with the 8
+features taken off): all 8 installed (Portfolio without samples), 87 pages answer 200, menu and sidebar right,
+blog authors and case study leads linked as on the engine. Tests: `FeatureInstallerTest`.
+
+## 4. Plan (next steps)
 
 | Step | What |
 |---|---|
-| 3 | Install on a site: schema, list page, template, menu link, sample entries; section placed under its sidebar heading |
 | 4 | Elements that need a feature are off without it; the Content List section dropdown shows installed sections only |
 | 5 | Update: adds only (new fields, entry types, settings), never removes data |
 | 6 | Uninstall: refused while there are entries or uses (Content Lists, menu links, a template that is on, the list page); else backup, then delete |
