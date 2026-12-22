@@ -4,6 +4,7 @@ namespace site7\studio\tests\unit\services\library;
 
 use Codeception\Test\Unit;
 use site7\studio\migrations\Install;
+use site7\studio\migrations\m261222_120000_drop_old_package_system_tables;
 use site7\studio\services\library\TrackingSnapshot;
 
 class TrackingSnapshotTest extends Unit
@@ -55,9 +56,34 @@ class TrackingSnapshotTest extends Unit
             $created = array_merge($created, $matches[1]);
         }
 
-        $this->assertNotEmpty($created);
-        foreach (array_unique($created) as $table) {
+        // The old package system's tables are created by old migrations, then dropped.
+        $live = array_diff(array_unique($created), m261222_120000_drop_old_package_system_tables::TABLES);
+
+        $this->assertNotEmpty($live);
+        foreach ($live as $table) {
             $this->assertTrue(isset(TrackingSnapshot::TABLES[$table]) || in_array($table, TrackingSnapshot::EXCLUDED_TABLES, true), "{$table} is neither snapshotted nor excluded");
         }
+    }
+
+    public function testDroppedTablesAreNotSnapshotted(): void
+    {
+        foreach (m261222_120000_drop_old_package_system_tables::TABLES as $table) {
+            $this->assertArrayNotHasKey($table, TrackingSnapshot::TABLES);
+            $this->assertNotContains($table, TrackingSnapshot::EXCLUDED_TABLES);
+        }
+    }
+
+    /** An older snapshot still has the old package system's tables: they are skipped, the rest restores. */
+    public function testOldSnapshotTablesAreSkipped(): void
+    {
+        $tables = [
+            'site7_packages' => [['id' => 1, 'handle' => 'hero']],
+            'site7_installed_files' => [['id' => 1, 'packageId' => 1, 'targetPath' => 'templates/_blocks/hero.twig']],
+            'site7_sync_history' => [['id' => 1, 'handle' => 'kit']],
+            'site7_shared_resources' => [],
+        ];
+
+        $this->assertSame(['site7_sync_history', 'site7_shared_resources'], TrackingSnapshot::unknownTables($tables));
+        $this->assertSame([], TrackingSnapshot::unknownTables(array_intersect_key($tables, TrackingSnapshot::TABLES)));
     }
 }

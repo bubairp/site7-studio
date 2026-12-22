@@ -2,7 +2,7 @@
 
 ## 1. Purpose
 
-Uninstalling Site7 Studio (Settings → Plugins) runs `Install::safeDown()`, which drops **every plugin table**: packages and their statuses, versions, installed-file baselines, import links, shared resources, sync history, sessions. The **site itself stays**: sections, fields, entry types, the page builder, entries, assets, `_blocks` templates and frontend files are ordinary Craft/project data, and the plugin has no front-end runtime hooks. Craft also removes `plugins.site7-studio` from project config, so the plugin's settings go too.
+Uninstalling Site7 Studio (Settings → Plugins) runs `Install::safeDown()`, which drops **every plugin table**: packages and their statuses, versions, dependencies, publications, installed-file baselines. (Since 2026-12-22 the old package system's tables - import links, shared resources, starter kits, sync history, sessions, templates, components - are gone: `m261222_120000_drop_old_package_system_tables`, see §10.) The **site itself stays**: sections, fields, entry types, the page builder, entries, assets, `_blocks` templates and frontend files are ordinary Craft/project data, and the plugin has no front-end runtime hooks. Craft also removes `plugins.site7-studio` from project config, so the plugin's settings go too.
 
 Without its tracking, a reinstalled plugin thinks nothing is installed. Library updates (`53`) skip every package (they need status `installed`/`enabled`), and installing a package again collides with its own block type, fields and template. This feature keeps the tracking across the uninstall.
 
@@ -23,7 +23,6 @@ Why the after-install event, not `afterInstall()` itself: `afterInstall()` runs 
 `schemaVersion` (1), plugin handle/version/schemaVersion, `createdAt`, `craftVersion`, `libraryPath`, `settings`, `matrixField` (`uid`, `id`, `handle`), `excluded` (what was left out, for a reader), `tables` (raw rows, `TrackingSnapshot::TABLES`, parents first).
 
 **Never in it**
-- `site7_install_sessions`, `site7_sync_sessions`: transient.
 - `site7_packages.entitlementRemovableOn`, `verifiedPricingType`, `signatureStatus`, `signatureKeyId`: licence data. Entitlements come back only from Commerce24 (`24`, `52`); a local file must not be able to set a package's verified pricing.
 - Settings `commerce*` and `defaultPackage`: Commerce24 stays as configured (they're usually in `config/site7-studio.php`/`.env`, which survive anyway). Settings are read from project config, so config-file overrides are never written either.
 
@@ -37,8 +36,9 @@ Why the after-install event, not `afterInstall()` itself: `afterInstall()` runs 
 2. **One transaction**: `discoverPackages()` creates a row per Library folder (`available`), then for each table in order:
    - `site7_packages`: matched **by handle** to the discovered row. Not in the Library, or failing validation → skipped with its child rows (they stay in the file). Manifest columns (name, version, type…) stay as discovery read them: the Library wins. Restored: status, `authoringStatus`, `creatorId` (nulled if the user is gone), `uid`, `dateCreated`. **Only rows still `available` are touched** - anything else is "kept".
    - Section status check (`checkedSectionStatus()`): none of its block types on the site → `available`; `enabled` but not on the page builder → `installed`. Flagged.
-   - Child rows: `id` dropped, `packageId`/`sharedResourceId` remapped through old→new id maps, columns intersected with the current schema (tolerates added/dropped columns), skipped if a row with the same unique key already exists (`TABLES[...]['unique']`).
-   - Craft references: section import sources by entry type (or section) UID, else handle (UID rewritten); page import sources by entry UID; website import sources need at least one of their entries; shared resources re-resolve `craftId`/`craftUid` from the field UID, else handle. Missing → skipped (or, shared resources, restored without the field) and flagged. Installed files whose file is gone are restored and flagged (a deleted file stays deleted on update, `19`).
+   - Tables of an older snapshot this version no longer has (`TrackingSnapshot::unknownTables()`, e.g. `site7_sync_history`) are skipped; if they had rows, one flag names them.
+   - Child rows: `id` dropped, `packageId` remapped through the old→new id map, columns intersected with the current schema (tolerates added/dropped columns), skipped if a row with the same unique key already exists (`TABLES[...]['unique']`).
+   - Craft references: installed files whose file is gone are restored and flagged (a deleted file stays deleted on update, `19`).
 3. Commit, rename the file. Dry run: the same transaction rolled back, settings not saved. Failure: rollback, warning logged, file left for a retry.
 
 Restore is **fill-in only**, so running it on a site with tracking (`restore --dry-run` on the author site) reports everything kept/skipped and never rolls data back.
@@ -87,3 +87,12 @@ Settings → System tab: "Uninstalling Site7 Studio" pane (what stays, where the
 - A new plugin table must go into `TrackingSnapshot::TABLES` (with its FKs and unique keys, parents first) or `EXCLUDED_TABLES` - `TrackingSnapshotTest` fails otherwise. A new licence column on `site7_packages` goes into `EXCLUDED_PACKAGE_COLUMNS`.
 - Bump `SCHEMA_VERSION` only for a change older code can't read; restore refuses newer snapshots. Column additions/removals need no bump (columns are intersected).
 - Don't move the restore into `afterInstall()` itself (§2).
+
+## 10. Old package system tables dropped (2026-12-22, schema 1.0.9)
+
+`m261222_120000_drop_old_package_system_tables` drops (if present, children first, FKs into each first) the 15 tables of the removed old package system: `site7_shared_resource_dependencies`, `site7_shared_resources`, `site7_section/page/website_import_sources`, `site7_components`, `site7_templates`, `site7_install_sessions`, `site7_sync_sessions`, `site7_sync_history`, `site7_installed_starter_kits`, and the orphaned Marketplace leftovers no migration of this plugin created (`site7_installed_packages`, `site7_marketplace_install_log`, `site7_package_update_history`, `site7studio_packages`). `safeDown()` returns false: the data is in the DB backups.
+
+- **Kept:** `site7_packages`, `site7_package_versions`, `site7_package_dependencies`, `site7_package_publications`, `site7_installed_files`. None has an FK to a dropped table.
+- **Fresh install:** `Install::skippedMigrations()` lists the old migrations that only create/alter dropped tables; `Install::safeUp()` doesn't replay them. `m260716_100535` (creates kept tables too) is replayed, and the drop migration, last in `Install::migrations()`, removes its `site7_components`/`site7_templates`.
+- **Uninstall:** `Install::safeDown()` runs the drop migration's `safeUp()` first (clears the old tables of a site that never ran it), then the reverse replay without the skipped ones.
+- Old migrations stay untouched (history). `InstallTest` checks a skipped migration only changes dropped tables.

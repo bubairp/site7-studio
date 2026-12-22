@@ -19,6 +19,9 @@ use craft\db\Migration;
  * the latter is listed first. Files are not renamed, to keep recorded
  * migration history stable for upgrading installs.
  *
+ * The old package system's tables are not created at all: see
+ * skippedMigrations() and m261222_120000_drop_old_package_system_tables.
+ *
  * Every new numbered migration must be added to migrations() -
  * tests/unit/migrations/InstallTest.php fails otherwise (S7V-001).
  */
@@ -52,6 +55,32 @@ class Install extends Migration
             m261005_100000_add_package_version_unique_index::class,
             m261015_120000_reindex_library_content::class,
             m261026_120000_fix_block_template_baseline_paths::class,
+            m261222_120000_drop_old_package_system_tables::class,
+        ];
+    }
+
+    /**
+     * Migrations that only create or alter tables of the removed old package
+     * system, which m261222_120000_drop_old_package_system_tables drops: a
+     * fresh install and an uninstall don't replay them. They stay in
+     * migrations() and on disk as history for upgrading installs.
+     *
+     * m260716_100535_create_package_tables also creates site7_components and
+     * site7_templates; it is replayed (it creates kept tables too), and the
+     * drop migration, replayed last, removes those two again.
+     *
+     * @return string[] migration class names
+     */
+    public static function skippedMigrations(): array
+    {
+        return [
+            m260724_130000_create_shared_resources_tables::class,
+            m260730_130000_create_install_sessions_table::class,
+            m260730_140000_create_synchronization_tables::class,
+            m260730_130418_widen_install_session_data::class,
+            m260731_150000_create_section_import_sources_table::class,
+            m260801_000000_create_page_import_sources_table::class,
+            m260802_000000_create_website_import_sources_table::class,
         ];
     }
 
@@ -61,6 +90,9 @@ class Install extends Migration
     public function safeUp(): bool
     {
         foreach (static::migrations() as $class) {
+            if (in_array($class, static::skippedMigrations(), true)) {
+                continue;
+            }
             if ((new $class(['db' => $this->db]))->safeUp() === false) {
                 return false;
             }
@@ -74,7 +106,17 @@ class Install extends Migration
      */
     public function safeDown(): bool
     {
+        // The drop migration can't be reverted; running its safeUp() instead
+        // also removes the old tables of a site that never ran it.
+        if ((new m261222_120000_drop_old_package_system_tables(['db' => $this->db]))->safeUp() === false) {
+            return false;
+        }
+
         foreach (array_reverse(static::migrations()) as $class) {
+            if ($class === m261222_120000_drop_old_package_system_tables::class
+                || in_array($class, static::skippedMigrations(), true)) {
+                continue;
+            }
             if ((new $class(['db' => $this->db]))->safeDown() === false) {
                 return false;
             }

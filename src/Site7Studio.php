@@ -50,7 +50,7 @@ class Site7Studio extends Plugin
      */
     public const RELEASE = '1.3.0';
 
-    public string $schemaVersion = '1.0.8';
+    public string $schemaVersion = '1.0.9';
     public bool $hasCpSettings = true;
     public bool $hasCpSection = true;
 

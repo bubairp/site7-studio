@@ -5,6 +5,7 @@ namespace site7\studio\tests\unit\migrations;
 use PHPUnit\Framework\TestCase;
 use craft\db\Migration;
 use site7\studio\migrations\Install;
+use site7\studio\migrations\m261222_120000_drop_old_package_system_tables;
 
 /**
  * Regression coverage for S7V-001: a fresh plugin install recorded all 16
@@ -93,61 +94,55 @@ class InstallTest extends TestCase
     }
 
     /**
-     * Regression guard for the ordering bug found while fixing S7V-001:
-     * m260730_130418_widen_install_session_data alters columns on tables
-     * (site7_installed_starter_kits, site7_sync_history, site7_sync_sessions)
-     * that m260730_140000_create_synchronization_tables creates - despite
-     * widen's filename timestamp (13:04) sorting before
-     * create_synchronization_tables' (14:00). Replaying strictly in
-     * filename order throws "table doesn't exist" on a fresh install/
-     * uninstall. This asserts the corrected relative order stays correct.
+     * The old package system's migrations are skipped on a fresh install and
+     * an uninstall, but they must stay listed (history for upgrading sites).
      */
-    public function testSynchronizationTablesAreCreatedBeforeWidenAltersThem(): void
+    public function testSkippedMigrationsAreAllListed(): void
     {
-        $migrations = Install::migrations();
-
-        $createIndex = array_search(
-            'site7\\studio\\migrations\\m260730_140000_create_synchronization_tables',
-            $migrations,
-            true
-        );
-        $widenIndex = array_search(
-            'site7\\studio\\migrations\\m260730_130418_widen_install_session_data',
-            $migrations,
-            true
-        );
-
-        $this->assertNotFalse($createIndex, 'create_synchronization_tables is missing from the list.');
-        $this->assertNotFalse($widenIndex, 'widen_install_session_data is missing from the list.');
-        $this->assertLessThan(
-            $widenIndex,
-            $createIndex,
-            'create_synchronization_tables must run before widen_install_session_data, ' .
-            'or safeUp()/safeDown() will alter columns on tables that do not exist yet.'
-        );
+        $this->assertNotEmpty(Install::skippedMigrations());
+        foreach (Install::skippedMigrations() as $class) {
+            $this->assertContains($class, Install::migrations(), "$class is skipped but not listed.");
+        }
     }
 
     /**
-     * Same class of bug, different table: create_install_sessions_table
-     * must also precede widen (which alters site7_install_sessions).
+     * A skipped migration must only change tables the drop migration removes,
+     * or a fresh install would miss a table or column that is still live.
+     * (A foreign key from a dropped table to site7_packages is fine.)
      */
-    public function testInstallSessionsTableIsCreatedBeforeWidenAltersIt(): void
+    public function testSkippedMigrationsOnlyTouchDroppedTables(): void
+    {
+        $pattern = "/(?:createTable|alterColumn|addColumn|dropColumn|insert|update|delete)\\(\\s*'\\{\\{%(site7[a-z_]*)\\}\\}'"
+            . "|(?:addForeignKey|createIndex|dropIndex)\\(\\s*null,\\s*'\\{\\{%(site7[a-z_]*)\\}\\}'/";
+        foreach (Install::skippedMigrations() as $class) {
+            $source = (string)file_get_contents((new \ReflectionClass($class))->getFileName());
+            preg_match_all($pattern, $source, $matches);
+            $tables = array_filter(array_merge($matches[1], $matches[2]));
+            $this->assertNotEmpty($tables, "$class changes no table this test can see.");
+            foreach (array_unique($tables) as $table) {
+                $this->assertContains(
+                    $table,
+                    m261222_120000_drop_old_package_system_tables::TABLES,
+                    "$class touches $table, which is not dropped - it must not be skipped."
+                );
+            }
+        }
+    }
+
+    /** The drop migration runs last, after every migration that created those tables. */
+    public function testDropMigrationIsReplayedLast(): void
     {
         $migrations = Install::migrations();
 
-        $createIndex = array_search(
-            'site7\\studio\\migrations\\m260730_130000_create_install_sessions_table',
-            $migrations,
-            true
-        );
-        $widenIndex = array_search(
-            'site7\\studio\\migrations\\m260730_130418_widen_install_session_data',
-            $migrations,
-            true
-        );
+        $this->assertSame(m261222_120000_drop_old_package_system_tables::class, end($migrations));
+        $this->assertNotContains(m261222_120000_drop_old_package_system_tables::class, Install::skippedMigrations());
+    }
 
-        $this->assertNotFalse($createIndex);
-        $this->assertNotFalse($widenIndex);
-        $this->assertLessThan($widenIndex, $createIndex);
+    /** The live tables are never in the drop list. */
+    public function testKeptTablesAreNotDropped(): void
+    {
+        foreach (['site7_packages', 'site7_package_versions', 'site7_package_dependencies', 'site7_package_publications', 'site7_installed_files'] as $table) {
+            $this->assertNotContains($table, m261222_120000_drop_old_package_system_tables::TABLES);
+        }
     }
 }

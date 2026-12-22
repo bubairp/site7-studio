@@ -5,7 +5,6 @@ namespace site7\studio\services\library;
 use Craft;
 use craft\base\Component;
 use craft\db\Query;
-use craft\elements\Entry;
 use craft\elements\User;
 use craft\fields\Matrix;
 use craft\helpers\Db;
@@ -23,12 +22,13 @@ use site7\studio\Site7Studio;
  * templates - stays. write() runs from Site7Studio::beforeUninstall(), before
  * the tables go, and saves their rows to storage/site7-studio/FILE.
  * restore() runs once the plugin is installed again and puts them back:
- * new primary keys, packageId/sharedResourceId remapped, Craft references
- * checked by UID (handle as a fallback), rows whose resource is gone
- * skipped and reported.
+ * new primary keys, packageId remapped, Craft references checked by UID
+ * (handle as a fallback), rows whose resource is gone skipped and reported.
+ * Tables of an older snapshot that this version no longer has (the old
+ * package system's, dropped by m261222_120000) are skipped with a note.
  *
  * Never in the file: entitlements and licence data (they come back only
- * from Commerce24), Commerce settings, and install/sync sessions (transient).
+ * from Commerce24) and Commerce settings.
  *
  * Restore only fills in - a package whose status isn't 'available' (the
  * status discovery gives a new row) keeps it, and a row that already exists
@@ -54,20 +54,14 @@ class TrackingSnapshot extends Component
         'site7_package_versions' => ['fks' => ['packageId' => 'site7_packages'], 'unique' => [['packageId', 'version']]],
         'site7_package_dependencies' => ['fks' => ['packageId' => 'site7_packages'], 'unique' => [['packageId', 'dependencyType', 'dependencyHandle']]],
         'site7_package_publications' => ['fks' => ['packageId' => 'site7_packages'], 'unique' => [['uid']]],
-        'site7_components' => ['fks' => ['packageId' => 'site7_packages'], 'unique' => [['packageId']]],
-        'site7_templates' => ['fks' => ['packageId' => 'site7_packages'], 'unique' => [['packageId']]],
         'site7_installed_files' => ['fks' => ['packageId' => 'site7_packages'], 'unique' => [['packageId', 'targetPath']]],
-        'site7_section_import_sources' => ['fks' => ['packageId' => 'site7_packages'], 'unique' => [['packageId'], ['sourceUid']]],
-        'site7_page_import_sources' => ['fks' => ['packageId' => 'site7_packages'], 'unique' => [['packageId'], ['sourceUid']]],
-        'site7_website_import_sources' => ['fks' => ['packageId' => 'site7_packages'], 'unique' => [['packageId'], ['selectionKey']]],
-        'site7_shared_resources' => ['fks' => [], 'unique' => [['handle']]],
-        'site7_shared_resource_dependencies' => ['fks' => ['sharedResourceId' => 'site7_shared_resources'], 'unique' => [['sharedResourceId', 'dependsOnHandle']]],
-        'site7_installed_starter_kits' => ['fks' => [], 'unique' => [['handle']]],
-        'site7_sync_history' => ['fks' => [], 'unique' => [['handle', 'fromVersion', 'toVersion', 'dateCreated']]],
     ];
 
-    /** Transient state, never snapshotted. */
-    public const EXCLUDED_TABLES = ['site7_install_sessions', 'site7_sync_sessions'];
+    /**
+     * Transient state, never snapshotted. (The old install/sync session
+     * tables were dropped with the old package system, m261222_120000.)
+     */
+    public const EXCLUDED_TABLES = [];
 
     /**
      * site7_packages columns that are licence data: Commerce24's grace
@@ -342,14 +336,31 @@ class TrackingSnapshot extends Component
         return [$changes, $matrixField];
     }
 
+    /**
+     * The tables of a snapshot this version doesn't restore: an older
+     * snapshot still has the old package system's tables (dropped by
+     * m261222_120000). restore() skips them and notes them in the report.
+     *
+     * @return string[]
+     */
+    public static function unknownTables(array $tables): array
+    {
+        return array_values(array_diff(array_map('strval', array_keys($tables)), array_keys(self::TABLES)));
+    }
+
     private function restoreTables(array $tables, ?Matrix $matrixField, array &$report): void
     {
         $db = Craft::$app->getDb();
         $packageManager = Site7Studio::getInstance()->packageManager;
         $packageManager->discoverPackages();
 
+        $unknown = array_filter(self::unknownTables($tables), fn(string $table) => !empty($tables[$table]));
+        if ($unknown) {
+            $report['flags'][] = 'Skipped tables this version no longer has (the old package system): ' . implode(', ', $unknown) . '.';
+        }
+
         /** @var array<string, array<int, int>> parent table => old id => new id */
-        $ids = ['site7_packages' => [], 'site7_shared_resources' => []];
+        $ids = ['site7_packages' => []];
 
         foreach (self::TABLES as $table => $definition) {
             $rows = (array)($tables[$table] ?? []);
@@ -464,48 +475,6 @@ class TrackingSnapshot extends Component
     private function checkCraftReferences(string $table, array $row, array &$report): ?array
     {
         switch ($table) {
-            case 'site7_section_import_sources':
-                $isSection = ($row['sourceType'] ?? '') === 'craft-section';
-                $entries = Craft::$app->getEntries();
-                $source = $isSection
-                    ? ($entries->getSectionByUid((string)$row['sourceUid']) ?? $entries->getSectionByHandle((string)$row['sourceHandle']))
-                    : ($entries->getEntryTypeByUid((string)$row['sourceUid']) ?? $entries->getEntryTypeByHandle((string)$row['sourceHandle']));
-                if ($source === null) {
-                    $report['flags'][] = "Import source '{$row['sourceHandle']}' is not on this site any more - its link was not restored.";
-                    return null;
-                }
-                $row['sourceUid'] = $source->uid;
-                return $row;
-
-            case 'site7_page_import_sources':
-                if (!Entry::find()->uid((string)$row['sourceUid'])->status(null)->site('*')->exists()) {
-                    $report['flags'][] = "Imported page '{$row['sourceHandle']}' is not on this site any more - its link was not restored.";
-                    return null;
-                }
-                return $row;
-
-            case 'site7_website_import_sources':
-                $uids = (array)json_decode((string)($row['sourceEntryUids'] ?? '[]'), true);
-                $found = $uids ? Entry::find()->uid($uids)->status(null)->site('*')->unique()->count() : 0;
-                if ($uids && $found === 0) {
-                    $report['flags'][] = "Imported website '{$row['selectionKey']}': none of its pages are on this site any more - its link was not restored.";
-                    return null;
-                }
-                if ($found < count($uids)) {
-                    $report['flags'][] = "Imported website '{$row['selectionKey']}': " . (count($uids) - $found) . ' of its pages are not on this site any more.';
-                }
-                return $row;
-
-            case 'site7_shared_resources':
-                $fields = Craft::$app->getFields();
-                $field = (!empty($row['craftUid']) ? $fields->getFieldByUid((string)$row['craftUid']) : null) ?? $fields->getFieldByHandle((string)$row['handle']);
-                if ($field === null) {
-                    $report['flags'][] = "Shared resource '{$row['handle']}' is not on this site any more - restored without its Craft field.";
-                }
-                $row['craftUid'] = $field?->uid;
-                $row['craftId'] = $field?->id;
-                return $row;
-
             case 'site7_installed_files':
                 $root = dirname(rtrim(Craft::$app->getPath()->getSiteTemplatesPath(), '/'));
                 if (!is_file($root . '/' . $row['targetPath'])) {
