@@ -221,10 +221,37 @@ Tested on kit-test with Pricing, Shop and Testimonials taken off and put back (h
 choices, Library refusal, 86 → 68 → 87 pages all 200). Tests: `FeatureElementsTest`, `ListSectionsTest`,
 `AiLayoutTest`.
 
-## 5. Plan (next steps)
+## 5. Updating a feature (step 5, done)
+
+When the library has a newer version than the one installed (`site7Features.<handle>.version`), the Features page
+shows **Update available** and the feature's page **Update to X…**; otherwise an installed feature has **Check for
+changes…** (also where there's no record: a site that had the feature before step 3). Console:
+`php craft site7-studio/features/update <handle> [--dry-run]`.
+
+`FeatureUpdater` adds only, and never changes or removes what the site has:
+
+- new sections, entry types and fields (`ThemeSchemaService::install`; new sections go in the Entries sidebar and
+  start empty: an update brings no entries);
+- fields the package added to an entry type's layout: matched by element UID (and field UID), each goes after the
+  element before it in the package, in the tab with the same UID or name; the site's own order and fields stay;
+- dropdown options the package added, at the end, never the default;
+- entry types the package added to a section;
+- Entry templates not installed yet (installed and switched on).
+
+Settings the package has otherwise (a name, a field setting, a URL format, an option the site removed) are listed
+under **Kept as this site has it** and stay as they are (the user chose a list, not overwrite). The check stops it
+when the feature isn't installed, admin changes are off, the theme lacks a part it needs, or a handle is taken.
+Backup first, put back when a step fails; the record gets the new version, fingerprint and `updated`.
+
+Tested on kit-test: Pricing made "older" (a field out of a layout, an option dropped, a field deleted, the record
+at 0.9.0, a field renamed on the site): the update put the field back in its place, added the option (the site's
+default kept), re-created the field, kept the rename, recorded 1.0.0, and the 4 plans stayed; a second check shows
+nothing to add; 87 pages answer 200. On the engine every feature shows nothing to add and nothing kept. Tests:
+`FeatureUpdaterTest`.
+
+## 6. Plan (next steps)
 
 | Step | What |
 |---|---|
-| 5 | Update: adds only (new fields, entry types, settings), never removes data |
 | 6 | Uninstall: refused while there are entries or uses (Content Lists, menu links, a template that is on, the list page); else backup, then delete |
 | 7 | Theme build with the default list as base sections, zip / Import, docs, tests |

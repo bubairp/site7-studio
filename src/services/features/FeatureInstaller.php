@@ -64,16 +64,8 @@ final class FeatureInstaller
         }
 
         $schema = self::schema($dir);
-        $projectConfig = Craft::$app->getProjectConfig();
-        $missing = [];
-        foreach ($schema['needs'] ?? [] as $need) {
-            if ($projectConfig->get((string) $need['path']) === null) {
-                $missing[] = strstr((string) $need['path'], '.', true) . ' “' . ($need['handle'] ?? $need['path']) . '”';
-            }
-        }
-        if ($missing) {
-            $errors[] = 'This site lacks what it needs from the theme: ' . implode(', ', array_slice($missing, 0, 8))
-                . (count($missing) > 8 ? ' and ' . (count($missing) - 8) . ' more' : '') . '. Update the theme first.';
+        if ($needs = self::missingNeeds($schema)) {
+            $errors[] = $needs;
         }
         $schemaService = new ThemeSchemaService();
         $plan = $schemaService->plan($schemaService->forThisSite($schema));
@@ -227,6 +219,23 @@ final class FeatureInstaller
     }
 
     // ------------------------------------------------------------------ package reading (static: tested)
+
+    /** What the package needs from the theme and this site lacks, as an error; null when nothing is missing */
+    public static function missingNeeds(array $schema): ?string
+    {
+        $projectConfig = Craft::$app->getProjectConfig();
+        $missing = [];
+        foreach ($schema['needs'] ?? [] as $need) {
+            if ($projectConfig->get((string) $need['path']) === null) {
+                $missing[] = strstr((string) $need['path'], '.', true) . ' “' . ($need['handle'] ?? $need['path']) . '”';
+            }
+        }
+
+        return $missing
+            ? 'This site lacks what it needs from the theme: ' . implode(', ', array_slice($missing, 0, 8))
+                . (count($missing) > 8 ? ' and ' . (count($missing) - 8) . ' more' : '') . '. Update the theme first.'
+            : null;
+    }
 
     public static function schema(string $dir): array
     {
@@ -383,7 +392,12 @@ final class FeatureInstaller
 
     // ------------------------------------------------------------------ steps
 
-    private static function placeInSidebar(array $manifest, array $schema): void
+    /**
+     * The feature's sections in the Entries sidebar under their headings.
+     *
+     * @param string[]|null $only these section UIDs only (an update places just the sections it added)
+     */
+    public static function placeInSidebar(array $manifest, array $schema, ?array $only = null): void
     {
         $uidsByHandle = [];
         foreach ($schema['items'] ?? [] as $item) {
@@ -394,7 +408,7 @@ final class FeatureInstaller
         $add = [];
         foreach ($manifest['sections'] ?? [] as $section) {
             $uid = $uidsByHandle[$section['handle'] ?? ''] ?? null;
-            if ($uid) {
+            if ($uid && ($only === null || in_array($uid, $only, true))) {
                 $add[$uid] = (string) ($section['heading'] ?? 'Content');
             }
         }
@@ -436,7 +450,8 @@ final class FeatureInstaller
         return ['name' => $label, 'uid' => $uid];
     }
 
-    private function installTemplate(string $handle): string
+    /** Installs an Entry template from the library when missing, and switches it on */
+    public function installTemplate(string $handle): string
     {
         $entry = LibraryFolder::installed('template', $handle);
         if (!$entry) {
@@ -448,7 +463,8 @@ final class FeatureInstaller
         return $handle;
     }
 
-    private function backup(string $handle): string
+    /** Database and config/project into storage/site7-studio/feature-backups/<date>-<handle>; returns the folder */
+    public function backup(string $handle): string
     {
         $dir = Craft::getAlias('@storage') . '/' . self::BACKUPS . '/' . date('Ymd-His') . '-' . $handle;
         FileHelper::createDirectory($dir);
@@ -461,7 +477,8 @@ final class FeatureInstaller
         return $dir;
     }
 
-    private function restore(string $dir): void
+    /** Puts a backup() back */
+    public function restore(string $dir): void
     {
         try {
             Craft::$app->getDb()->restore("$dir/db.sql");

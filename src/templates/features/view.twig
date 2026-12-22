@@ -22,6 +22,11 @@
     {% if currentUser.admin and status.state == 'none' and not feature.errors|length %}
         <a href="{{ url('site7-studio/features/' ~ feature.handle ~ '/install') }}" class="btn submit">{{ 'Install…'|t('site7-studio') }}</a>
     {% endif %}
+    {% if currentUser.admin and status.state == 'installed' and not feature.errors|length %}
+        <a href="{{ url('site7-studio/features/' ~ feature.handle ~ '/update') }}" class="btn{{ status.update ? ' submit' }}">
+            {{- status.update ? 'Update to {version}…'|t('site7-studio', {version: m.version ?? '?'}) : 'Check for changes…'|t('site7-studio') -}}
+        </a>
+    {% endif %}
     {% if canMake %}
         <a href="{{ url('site7-studio/features/' ~ feature.handle ~ '/edit') }}" class="btn submit">{{ 'Update in library…'|t('site7-studio') }}</a>
     {% endif %}
@@ -32,7 +37,9 @@
         {% if m.description ?? false %}<p>{{ m.description }}</p>{% endif %}
         <ul class="site7-package-facts">
             <li>{{ 'Package {handle}, version {version}'|t('site7-studio', {handle: feature.handle, version: m.version ?? '?'}) }}</li>
-            <li>{{ states[status.state] }}</li>
+            <li>{{ states[status.state] }}
+                {%- if status.record and status.record.version ?? false %} {{ 'Installed version: {version}.'|t('site7-studio', {version: status.record.version}) }}{% endif %}
+                {%- if status.update %} <strong>{{ 'Update available.'|t('site7-studio') }}</strong>{% endif %}</li>
             {% if (m.uses ?? [])|length %}
                 <li>{{ 'Uses {list}: without it, the parts that link to it stay empty.'|t('site7-studio', {list: (m.uses|map(h => titles[h] ?? h))|join(', ')}) }}</li>
             {% endif %}

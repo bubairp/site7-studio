@@ -6,6 +6,7 @@ use craft\console\Controller;
 use site7\studio\services\features\FeatureBuilder;
 use site7\studio\services\features\FeatureCatalog;
 use site7\studio\services\features\FeatureInstaller;
+use site7\studio\services\features\FeatureUpdater;
 use site7\studio\services\sections\PackageVersion;
 use yii\console\ExitCode;
 use yii\helpers\Console;
@@ -21,6 +22,7 @@ use yii\helpers\Console;
  * And for any site (docs/65 §3), where admin changes are allowed:
  *
  *   php craft site7-studio/features/install <handle> [--samples=0] [--dry-run]
+ *   php craft site7-studio/features/update <handle> [--dry-run]
  */
 class FeaturesController extends Controller
 {
@@ -29,7 +31,7 @@ class FeaturesController extends Controller
 
     /** install / import-content: with the sample entries (1) or the list page only (0) */
     public int $samples = 1;
-    /** install: only say what it would do */
+    /** install / update: only say what it would do */
     public bool $dryRun = false;
 
     public function options($actionID): array
@@ -37,6 +39,7 @@ class FeaturesController extends Controller
         return array_merge(parent::options($actionID), match ($actionID) {
             'build' => ['version'],
             'install' => ['samples', 'dryRun'],
+            'update' => ['dryRun'],
             'import-content' => ['samples'],
             default => [],
         });
@@ -81,6 +84,55 @@ class FeaturesController extends Controller
             $this->stdout("  Note: $note\n", Console::FG_YELLOW);
         }
         $this->stdout("$title installed.\n", Console::FG_GREEN);
+
+        return ExitCode::OK;
+    }
+
+    /** Updates an installed feature to the library's version: adds only (docs/65 §5) */
+    public function actionUpdate(string $handle): int
+    {
+        $feature = $this->feature($handle);
+        if (!$feature) {
+            return ExitCode::DATAERR;
+        }
+        $updater = new FeatureUpdater();
+        $check = $updater->check($feature);
+        $title = (string) ($feature['manifest']['title'] ?? $handle);
+        $this->stdout(sprintf("%s %s → %s: %d change(s)\n", $title, $check['from'] ?? '(no record)', $check['to'], $check['changes']));
+        foreach (['add' => 'Adds', 'layouts' => 'Layout', 'options' => 'Options', 'sectionTypes' => 'Section', 'templates' => 'Entry template'] as $key => $label) {
+            foreach ($check[$key] as $line) {
+                $this->stdout("  $label: $line\n");
+            }
+        }
+        foreach ($check['kept'] as $line) {
+            $this->stdout("  Kept as here: $line\n", Console::FG_GREY);
+        }
+        foreach ($check['notes'] as $note) {
+            $this->stdout("  Note: $note\n", Console::FG_YELLOW);
+        }
+        if ($check['errors']) {
+            foreach ($check['errors'] as $error) {
+                $this->stderr("  $error\n", Console::FG_RED);
+            }
+
+            return ExitCode::UNSPECIFIED_ERROR;
+        }
+        if ($this->dryRun) {
+            $this->stdout("Dry run: nothing changed.\n");
+
+            return ExitCode::OK;
+        }
+        try {
+            $result = $updater->update($feature, fn (string $line) => $this->stdout("  $line\n"));
+        } catch (\Throwable $e) {
+            $this->stderr("Not updated: {$e->getMessage()}\n", Console::FG_RED);
+
+            return ExitCode::UNSPECIFIED_ERROR;
+        }
+        foreach (array_diff($result['notes'], $check['notes']) as $note) {
+            $this->stdout("  Note: $note\n", Console::FG_YELLOW);
+        }
+        $this->stdout("$title updated to {$check['to']}.\n", Console::FG_GREEN);
 
         return ExitCode::OK;
     }

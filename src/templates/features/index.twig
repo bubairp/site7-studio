@@ -1,6 +1,7 @@
 {#
  # Library → Features (docs/65): the site features in the library (Blog, Shop, People…) and whether this site has
- # them. Read-only for now: Install, Update and Uninstall come in later steps.
+ # them, with "Update available" when the library has a newer version than the one installed. Install and Update
+ # are on each feature's page; Uninstall comes in a later step.
  #}
 {% extends "_layouts/cp" %}
 {% set title = 'Features'|t('site7-studio') %}
@@ -43,6 +44,12 @@
                                 <span class="status {{ state.color }}"></span>
                                 <span class="status-label-text">{{ state.label }}</span>
                             </span>
+                            {% if feature.status.update %}
+                                <span class="status-label orange">
+                                    <span class="status orange"></span>
+                                    <span class="status-label-text">{{ 'Update available'|t('site7-studio') }}</span>
+                                </span>
+                            {% endif %}
                             {% if feature.errors|length %}
                                 <span class="status-label red">
                                     <span class="status red"></span>

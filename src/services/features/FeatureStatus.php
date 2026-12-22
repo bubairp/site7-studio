@@ -32,7 +32,7 @@ final class FeatureStatus
     }
 
     /**
-     * @return array{state: string, sections: array, entries: int, listPage: ?Entry, templates: array, schema: bool, content: bool}
+     * @return array{state: string, record: ?array, update: bool, sections: array, entries: int, listPage: ?Entry, templates: array, schema: bool, content: bool}
      */
     public static function of(array $feature): array
     {
@@ -68,8 +68,12 @@ final class FeatureStatus
             }
         }
 
+        $record = FeatureUpdater::record((string) ($feature['handle'] ?? ''));
+
         return [
             'state' => self::state($present, $total),
+            'record' => $record,
+            'update' => FeatureUpdater::available($feature['manifest'] ?? [], $record),
             'sections' => $sections,
             'entries' => array_sum(array_column($sections, 'entries')),
             'listPage' => is_string($slug) && $entries->getSectionByHandle(self::PAGES_SECTION)

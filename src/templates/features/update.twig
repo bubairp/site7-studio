@@ -1,0 +1,76 @@
+{#
+ # Library → a feature → Update (docs/65 §5): what the library's version adds to this site, and the settings it
+ # changed that stay as they are here. Adds only; runs in the background with a backup first.
+ #}
+{% extends "_layouts/cp" %}
+{% set selectedSubnavItem = "library" %}
+{% set title = 'Update “{title}”'|t('site7-studio', {title: title}) %}
+{% set crumbs = [
+    { label: 'Library'|t('site7-studio'), url: url('site7-studio/sections') },
+    { label: 'Features'|t('site7-studio'), url: url('site7-studio/features') },
+    { label: feature.manifest.title ?? feature.handle, url: url('site7-studio/features/' ~ feature.handle) },
+] %}
+{% set groups = {
+    add: 'New'|t('site7-studio'),
+    layouts: 'Fields added to an entry type'|t('site7-studio'),
+    options: 'Dropdown options added'|t('site7-studio'),
+    sectionTypes: 'Entry types added to a section'|t('site7-studio'),
+    templates: 'Entry templates, switched on'|t('site7-studio'),
+} %}
+
+{% block sidebar %}
+    {% include "site7-studio/_components/sidebar" with { selectedItem: 'features' } only %}
+{% endblock %}
+
+{% block content %}
+    <div class="readable site7-publish">
+        <p>{{ check.from
+            ? 'Installed: version {from}. Library: version {to}.'|t('site7-studio', {from: check.from, to: check.to})
+            : 'Library: version {to}. This site has no record of the version it has.'|t('site7-studio', {to: check.to}) }}</p>
+
+        <h2>{{ 'What the update adds'|t('site7-studio') }}</h2>
+        {% if check.changes %}
+            {% for key, heading in groups %}
+                {% if check[key]|length %}
+                    <h3>{{ heading }}</h3>
+                    <ul class="site7-package-facts">
+                        {% for line in check[key] %}<li>{{ line }}</li>{% endfor %}
+                    </ul>
+                {% endif %}
+            {% endfor %}
+        {% else %}
+            <p>{{ 'Nothing to add: this site has everything in this version.'|t('site7-studio') }}</p>
+        {% endif %}
+
+        {% if check.kept|length %}
+            <h2>{{ 'Kept as this site has it'|t('site7-studio') }}</h2>
+            <p class="light">{{ 'The package has these otherwise. An update never changes or removes what is here, so they stay as they are:'|t('site7-studio') }}</p>
+            <ul class="site7-package-facts">
+                {% for line in check.kept %}<li>{{ line }}</li>{% endfor %}
+            </ul>
+        {% endif %}
+
+        {% if check.notes|length %}
+            <h2>{{ 'Good to know'|t('site7-studio') }}</h2>
+            <ul class="site7-package-facts">
+                {% for note in check.notes %}<li>{{ note }}</li>{% endfor %}
+            </ul>
+        {% endif %}
+
+        {% if check.errors|length %}
+            <h2>{{ 'It can’t be updated'|t('site7-studio') }}</h2>
+            <ul class="errors">
+                {% for error in check.errors %}<li>{{ error }}</li>{% endfor %}
+            </ul>
+        {% else %}
+            <form method="post" accept-charset="UTF-8">
+                {{ csrfInput() }}
+                <p class="light">{{ 'A backup of the database and the project config is taken first. No entries are added, changed or removed. On dev or staging: deploy afterwards to bring it live.'|t('site7-studio') }}</p>
+                <button type="submit" class="btn submit">{{ check.changes
+                    ? 'Update to {version}'|t('site7-studio', {version: check.to})
+                    : 'Mark as version {version}'|t('site7-studio', {version: check.to}) }}</button>
+                <a class="btn" href="{{ url('site7-studio/features/' ~ feature.handle) }}">{{ 'Cancel'|t('site7-studio') }}</a>
+            </form>
+        {% endif %}
+    </div>
+{% endblock %}
