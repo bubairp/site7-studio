@@ -17,6 +17,10 @@
   var type = stage.getAttribute('data-type');
   var lib = stage.getAttribute('data-lib');
   var entryId = stage.getAttribute('data-entry');
+  // A feature's page (docs/65 §2) sends its handle to its own action
+  var action = stage.getAttribute('data-action') || 'site7-studio/library-publish/preview';
+  var idName = stage.getAttribute('data-id-name') || 'entryId';
+  var idValue = stage.getAttribute('data-id') || entryId;
 
   function say(text, kind) {
     status.textContent = text;
@@ -61,10 +65,25 @@
     });
   }
 
+  // Alpine's short attributes (:class, @click, x-on:click…) aren't valid XML names: the screenshot is drawn through
+  // an SVG, and one such attribute makes the whole picture blank. Take them out (in this iframe only; Alpine has
+  // already bound them)
+  function dropScriptAttributes(doc) {
+    var keep = /^(xmlns(:|$)|xlink:|xml:)/;
+    Array.prototype.forEach.call(doc.querySelectorAll('*'), function (el) {
+      Array.prototype.slice.call(el.attributes).forEach(function (attr) {
+        if (!keep.test(attr.name) && !/^[A-Za-z_][\w.\-]*$/.test(attr.name)) {
+          el.removeAttribute(attr.name);
+        }
+      });
+    });
+  }
+
   // Every picture loaded (lazy ones too) and the fonts ready
   function settle(doc) {
     var waits = [];
     flattenPictures(doc);
+    dropScriptAttributes(doc);
     Array.prototype.forEach.call(doc.images, function (img) {
       if (img.loading === 'lazy') {
         img.loading = 'eager';
@@ -90,6 +109,10 @@
     }
     if (type === 'section') {
       return doc.querySelector('[data-site7-preview]');
+    }
+    // A feature's list page: its top as a visitor sees it (the banner sits in the header, above main)
+    if (type === 'feature') {
+      return doc.body;
     }
     return doc.querySelector('main') || doc.body;
   }
@@ -131,7 +154,8 @@
           scale: 1,
           backgroundColor: win.getComputedStyle(doc.body).backgroundColor,
         }).then(function (canvas) {
-          return type === 'template' ? crop(canvas, el) : canvas;
+          // An Entry template's or a feature list page's top, 16:9
+          return type === 'template' || type === 'feature' ? crop(canvas, el) : canvas;
         });
       })
       .then(function (canvas) {
@@ -143,9 +167,9 @@
       })
       .then(function (blob) {
         var data = new FormData();
-        data.append('entryId', entryId);
+        data.append(idName, idValue);
         data.append('preview', blob, 'preview.webp');
-        return Craft.sendActionRequest('POST', 'site7-studio/library-publish/preview', { data: data });
+        return Craft.sendActionRequest('POST', action, { data: data });
       })
       .then(function (response) {
         if (response.data.image) {

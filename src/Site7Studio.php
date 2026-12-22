@@ -277,6 +277,10 @@ class Site7Studio extends Plugin
                 $event->rules['site7-studio/library/import'] = 'site7-studio/library-import/index';
                 // Library → Features: site features a site installs (docs/65)
                 $event->rules['site7-studio/features'] = 'site7-studio/features/index';
+                // New feature / Update in library, for the library team (docs/65 §2)
+                $event->rules['site7-studio/features/new'] = 'site7-studio/feature-library/edit';
+                $event->rules['site7-studio/features/<handle:[a-z0-9\-]+>/edit'] = 'site7-studio/feature-library/edit';
+                $event->rules['site7-studio/features/pending-image/<handle:[a-z0-9\-]+>'] = 'site7-studio/feature-library/pending-image';
                 $event->rules['site7-studio/features/<handle:[a-z0-9\-]+>/image'] = 'site7-studio/features/image';
                 $event->rules['site7-studio/features/<handle:[a-z0-9\-]+>'] = 'site7-studio/features/view';
                 // Without this explicit rule, Craft's CP falls back to

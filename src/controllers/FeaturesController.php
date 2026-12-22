@@ -7,6 +7,7 @@ use craft\web\Controller;
 use site7\studio\services\features\FeatureCatalog;
 use site7\studio\services\features\FeatureStatus;
 use site7\studio\services\sections\LibraryFolder;
+use site7\studio\services\sections\LibraryMakers;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
 
@@ -46,6 +47,7 @@ class FeaturesController extends Controller
             'q' => $q,
             'features' => $rows,
             'path' => LibraryFolder::path() . '/' . FeatureCatalog::FOLDER,
+            'canMake' => LibraryMakers::current(),
         ]);
     }
 
@@ -63,6 +65,7 @@ class FeaturesController extends Controller
             'titles' => $titles,
             'status' => FeatureStatus::of($feature),
             'hasImage' => is_file($feature['dir'] . '/' . LibraryFolder::PREVIEW),
+            'canMake' => LibraryMakers::current(),
         ]);
     }
 

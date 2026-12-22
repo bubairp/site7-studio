@@ -18,6 +18,12 @@
     {% include "site7-studio/_components/sidebar" with { selectedItem: 'features' } only %}
 {% endblock %}
 
+{% block actionButton %}
+    {% if canMake %}
+        <a href="{{ url('site7-studio/features/' ~ feature.handle ~ '/edit') }}" class="btn submit">{{ 'Update in library…'|t('site7-studio') }}</a>
+    {% endif %}
+{% endblock %}
+
 {% block content %}
     <div class="readable site7-publish">
         {% if m.description ?? false %}<p>{{ m.description }}</p>{% endif %}
@@ -122,7 +128,7 @@
         <ul class="site7-package-facts">
             <li>{{ 'manifest.json: what it is'|t('site7-studio') }}</li>
             <li>{{ status.schema ? 'schema.json: its sections, entry types and fields'|t('site7-studio') : 'schema.json: not made yet'|t('site7-studio') }}</li>
-            <li>{{ status.content ? 'content.json: sample entries'|t('site7-studio') : 'content.json: not made yet'|t('site7-studio') }}</li>
+            <li>{{ status.content ? 'content/: sample entries'|t('site7-studio') : 'content/: not made yet'|t('site7-studio') }}</li>
         </ul>
     </div>
 {% endblock %}

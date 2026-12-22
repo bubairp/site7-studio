@@ -1,0 +1,203 @@
+{#
+ # Library → Features → New feature / Update in library (docs/65 §2), for the library team: a feature package made
+ # from this site's sections, their live entries and the list page.
+ #}
+{% extends "_layouts/cp" %}
+{% import "_includes/forms" as forms %}
+{% set title = existing ? 'Update “{title}” in library'|t('site7-studio', {title: existing.manifest.title ?? existing.handle}) : 'New feature'|t('site7-studio') %}
+{% set selectedSubnavItem = "library" %}
+{% set crumbs = [
+    { label: 'Library'|t('site7-studio'), url: url('site7-studio/sections') },
+    { label: 'Features'|t('site7-studio'), url: url('site7-studio/features') },
+] %}
+
+{% block sidebar %}
+    {% include "site7-studio/_components/sidebar" with { selectedItem: 'features' } only %}
+{% endblock %}
+
+{% block content %}
+    <div class="readable site7-publish">
+        <p class="light">{{ 'A feature goes to the library with its sections, entry types and fields (those only it uses), every live entry of its sections and its list page, with their pictures.'|t('site7-studio') }}</p>
+
+        {% if errors|length or report %}
+            <div class="site7-publish-check" role="status">
+                <h2>{{ 'Check'|t('site7-studio') }}</h2>
+                {% for message in errors %}
+                    <p class="error has-icon"><span class="icon" aria-hidden="true"></span><span>{{ message }}</span></p>
+                {% endfor %}
+                {% if report %}
+                    {% if report.tooBig %}
+                        <p class="error has-icon"><span class="icon" aria-hidden="true"></span><span>{{ 'It is too big for a package.'|t('site7-studio') }}</span></p>
+                    {% elseif existing and not report.changed %}
+                        <p class="warning has-icon"><span class="icon" aria-hidden="true"></span><span>{{ 'Nothing changed since the library’s version.'|t('site7-studio') }}</span></p>
+                    {% else %}
+                        <p class="success has-icon"><span class="icon" aria-hidden="true"></span><span>{{ 'It can go to the library.'|t('site7-studio') }}</span></p>
+                    {% endif %}
+                    <ul class="site7-package-facts">
+                        {% for kind, handles in report.own %}
+                            <li>{{ {sections: 'Sections', entryTypes: 'Entry types', fields: 'Fields'}[kind] ?? kind }}: <code>{{ handles|join(', ') }}</code></li>
+                        {% endfor %}
+                        <li>{{ '{count} entries (with nested ones) and {assets} pictures'|t('site7-studio', {count: report.entries, assets: report.assets}) }}{% if report.listPage %}, {{ 'list page “{title}”'|t('site7-studio', {title: report.listPage}) }}{% endif %}</li>
+                        <li>{{ '{count} parts the base theme has (shared fields, the page builder…): a site needs them first.'|t('site7-studio', {count: report.needs|length}) }}</li>
+                        {% if report.skipped|length %}
+                            <li class="warning">{{ 'Left out (they point at deleted things): {list}'|t('site7-studio', {list: report.skipped|json_encode}) }}</li>
+                        {% endif %}
+                    </ul>
+                {% endif %}
+            </div>
+        {% endif %}
+
+        <form method="post" accept-charset="UTF-8">
+            {{ csrfInput() }}
+            {{ actionInput('site7-studio/feature-library/save') }}
+            {{ hiddenInput('existing', existing.handle ?? '') }}
+
+            {{ forms.textField({
+                label: 'Title'|t('site7-studio'),
+                name: 'title',
+                value: values.title,
+                required: true,
+            }) }}
+            {{ forms.textField({
+                label: 'Handle'|t('site7-studio'),
+                instructions: existing ? 'A feature keeps its handle.'|t('site7-studio') : 'Lower case words joined by dashes, like case-studies.'|t('site7-studio'),
+                name: 'handle',
+                value: values.handle,
+                disabled: existing is not null,
+                required: true,
+                code: true,
+            }) }}
+            {{ forms.textField({
+                label: 'Version'|t('site7-studio'),
+                instructions: existing ? 'After the library’s {version}.'|t('site7-studio', {version: existing.manifest.version ?? '?'}) : null,
+                name: 'version',
+                value: values.version,
+                required: true,
+                code: true,
+                size: 12,
+            }) }}
+            {{ forms.textareaField({
+                label: 'Description'|t('site7-studio'),
+                instructions: 'One or two lines about what it adds to a site. Shown on its card.'|t('site7-studio'),
+                name: 'description',
+                value: values.description,
+                rows: 2,
+            }) }}
+
+            <div class="field">
+                <div class="heading"><label>{{ 'Sections'|t('site7-studio') }}</label></div>
+                <div class="instructions"><p>{{ 'Its sections, and the Entries sidebar heading each goes under on a site.'|t('site7-studio') }}</p></div>
+                <table class="data fullwidth">
+                    <thead><tr>
+                        <th scope="col">{{ 'Section'|t('site7-studio') }}</th>
+                        <th scope="col">{{ 'Sidebar heading'|t('site7-studio') }}</th>
+                    </tr></thead>
+                    <tbody>
+                        {% for row in sections %}
+                            {% set s = row.section %}
+                            {% set on = values.sections[s.handle] is defined %}
+                            <tr>
+                                <td>
+                                    {% if row.owner %}
+                                        <span class="light">{{ s.name }} <code>{{ s.handle }}</code> · {{ 'in {feature}'|t('site7-studio', {feature: row.owner}) }}</span>
+                                    {% else %}
+                                        {{ forms.checkbox({
+                                            label: s.name ~ ' (' ~ s.handle ~ ')',
+                                            name: 'sections[' ~ s.handle ~ '][on]',
+                                            value: '1',
+                                            checked: on,
+                                        }) }}
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if not row.owner %}
+                                        {{ forms.select({
+                                            name: 'sections[' ~ s.handle ~ '][heading]',
+                                            options: headings|map(h => {label: h|t('site7-studio'), value: h}),
+                                            value: values.sections[s.handle] ?? 'Content',
+                                        }) }}
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            {{ forms.checkboxGroupField({
+                label: 'Uses'|t('site7-studio'),
+                instructions: 'Features it links to but works without (Blog uses People for its authors).'|t('site7-studio'),
+                name: 'uses',
+                options: features|map(f => {label: f.manifest.title ?? f.handle, value: f.handle}),
+                values: values.uses,
+            }) }}
+            {{ forms.selectField({
+                label: 'List page'|t('site7-studio'),
+                instructions: 'The page that lists its entries. It goes with the package.'|t('site7-studio'),
+                name: 'listPage',
+                options: [{label: 'None'|t('site7-studio'), value: ''}]|merge(pages|map(p => {label: p.title ~ ' (/' ~ p.uri ~ ')', value: p.slug})),
+                value: values.listPage,
+            }) }}
+            {{ forms.textField({
+                label: 'Menu label'|t('site7-studio'),
+                instructions: 'The main menu link to the list page a site gets when it installs it. Empty: no link.'|t('site7-studio'),
+                name: 'menuLabel',
+                value: values.menuLabel,
+            }) }}
+            {{ forms.checkboxGroupField({
+                label: 'Entry templates'|t('site7-studio'),
+                instructions: 'Library Entry templates for its entries.'|t('site7-studio'),
+                name: 'entryTemplates',
+                options: templates|map(t => {label: t.manifest.title ?? t.handle, value: t.handle}),
+                values: values.entryTemplates,
+            }) }}
+
+            <div class="buttons">
+                <button type="submit" name="intent" value="check" class="btn">{{ 'Check'|t('site7-studio') }}</button>
+                {% if isRepo %}
+                    <button type="submit" name="intent" value="save" class="btn submit">{{ existing ? 'Update in library'|t('site7-studio') : 'Add to library'|t('site7-studio') }}</button>
+                    <button type="submit" name="intent" value="download" class="btn">{{ 'Download .zip'|t('site7-studio') }}</button>
+                {% else %}
+                    <button type="submit" name="intent" value="download" class="btn submit">{{ 'Download package (.zip)'|t('site7-studio') }}</button>
+                {% endif %}
+            </div>
+            {% if not isRepo %}
+                <p class="light smalltext">{{ 'This site’s library folder is not the library repo, so nothing is written here.'|t('site7-studio') }}</p>
+            {% endif %}
+        </form>
+
+        <hr>
+        <h2>{{ 'Preview picture'|t('site7-studio') }}</h2>
+        <p class="light">{{ 'Shown on its card: the top of its list page. Made here, it goes with the package on Add / Update or Download.'|t('site7-studio') }}</p>
+        <div class="site7-preview-current">
+            <img data-site7-preview-image src="{{ previewImage ?? '' }}" alt="{{ 'Preview of {title}'|t('site7-studio', {title: values.title}) }}"{% if not previewImage %} hidden{% endif %}>
+            {% if not previewImage %}<p class="light" data-site7-preview-empty>{{ 'No preview picture yet.'|t('site7-studio') }}</p>{% endif %}
+        </div>
+        {% if previewPage and values.handle %}
+            <p class="light">{{ 'Its list page (as on the site, 1280 px wide):'|t('site7-studio') }}</p>
+            <div class="site7-preview-stage" data-site7-preview-stage data-type="feature"
+                 data-action="site7-studio/feature-library/preview" data-id-name="handle" data-id="{{ values.handle }}"
+                 data-lib="{{ craft.app.view.assetManager.getPublishedUrl('@site7/studio/resources', true, 'lib/modern-screenshot/modern-screenshot.js') }}">
+                <iframe src="{{ previewPage }}" title="{{ 'List page of {title}'|t('site7-studio', {title: values.title}) }}" tabindex="-1"></iframe>
+            </div>
+            <div class="buttons">
+                <button type="button" class="btn submit" data-site7-make-preview disabled>{{ 'Make preview'|t('site7-studio') }}</button>
+            </div>
+            <p class="site7-preview-status light" data-site7-preview-status role="status">{{ 'Loading the page…'|t('site7-studio') }}</p>
+        {% else %}
+            <p class="light">{{ 'Pick a list page and a handle (and Check) to take it from the page, or upload one.'|t('site7-studio') }}</p>
+        {% endif %}
+        {% if values.handle %}
+            <form method="post" accept-charset="UTF-8" enctype="multipart/form-data" class="site7-preview-upload">
+                {{ csrfInput() }}
+                {{ actionInput('site7-studio/feature-library/preview') }}
+                {{ hiddenInput('handle', values.handle) }}
+                <label for="site7-preview-file">{{ 'Or upload a picture (WebP, PNG or JPEG):'|t('site7-studio') }}</label>
+                <div class="flex">
+                    <input type="file" id="site7-preview-file" name="preview" accept="image/webp,image/png,image/jpeg" required>
+                    <button type="submit" class="btn">{{ 'Upload'|t('site7-studio') }}</button>
+                </div>
+            </form>
+        {% endif %}
+    </div>
+{% endblock %}

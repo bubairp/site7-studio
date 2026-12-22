@@ -25,6 +25,12 @@
     </form>
 {% endblock %}
 
+{% block actionButton %}
+    {% if canMake %}
+        <a href="{{ url('site7-studio/features/new') }}" class="btn submit add icon">{{ 'New feature'|t('site7-studio') }}</a>
+    {% endif %}
+{% endblock %}
+
 {% block content %}
     {% if features|length %}
         <ul class="card-grid" data-site7-library-cards>

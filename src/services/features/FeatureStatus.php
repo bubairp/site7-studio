@@ -19,7 +19,7 @@ final class FeatureStatus
     public const PAGES_SECTION = 'standardPages';
     /** What a feature package holds besides its manifest (written by step 2) */
     public const SCHEMA_FILE = 'schema.json';
-    public const CONTENT_FILE = 'content.json';
+    public const CONTENT_FILE = 'content/meta.json';
 
     /** The state from how many of a feature's sections are here */
     public static function state(int $present, int $total): string

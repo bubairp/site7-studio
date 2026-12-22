@@ -86,9 +86,9 @@ A feature is a folder `features/<handle>/` in the library:
 | File | What | Made by |
 |---|---|---|
 | `manifest.json` | what it is (below) | by hand (step 1) |
-| `schema.json` | its sections, entry types and fields (`ThemeSchemaService` capture, only its sections) | New feature / Update in library (step 2) |
-| `content.json` + `images/` | sample entries | step 2 |
-| `preview.webp` | a picture for its card | step 2 |
+| `schema.json` | its own sections, entry types and fields, and `needs` (the base parts it uses) | New feature / Update in library (step 2) |
+| `content/` | every live entry of its sections and its list page, with their pictures (`SiteKitContent`) | step 2 |
+| `preview.webp` | a picture for its card (800 × 450) | step 2 |
 
 `manifest.json`:
 
@@ -122,11 +122,47 @@ list page and menu link, Entry templates (installed, on / off), elements and whi
 Code: `services/features/FeatureCatalog` (reads and checks manifests), `FeatureStatus`, `FeaturesController`,
 `templates/features/`; tests `FeatureCatalogTest`.
 
-## 2. Plan (next steps)
+## 2. Making a feature package (step 2, done)
+
+Library makers only (`SITE7_LIBRARY_MAKERS`); Add / Update needs the library to be a git folder that can be
+written (`SITE7_SECTION_LIBRARY`). Download .zip works anywhere.
+
+- **New feature** (Features page) and **Update in library…** (a feature's page) open one form: title, handle (fixed
+  once made), version (next patch on update), description, its sections and their sidebar headings (a section
+  another feature has is shown "in X" and can't be picked), uses, list page, menu label, Entry templates.
+- **Check** builds the package in a temp folder (no pictures copied) and says what goes in: entry types, sections,
+  fields, entries and pictures, the list page, how many base parts it needs, and "Nothing changed since the
+  library's version" when the fingerprint matches. Errors: a bad manifest, a handle that's already there, a section
+  missing or another feature's, a version not newer.
+- **Add / Update in library** builds into `features/.<handle>.new`, then swaps it in (the old one is kept as
+  `.<handle>.old` until the swap is done). **Download .zip** gives `features/<handle>/…` as a zip.
+- **Preview picture**: Make preview takes the top of its list page (in a 1280 px iframe, 16:9), or upload a
+  picture; it waits in `storage/site7-studio/feature-previews/<handle>.webp` and goes in on Add / Update / Download.
+  Alpine's short attributes (`:class`, `@click`) are taken out of the iframe first: they made the picture blank.
+
+How it's built (`services/features/FeatureBuilder`):
+
+1. `ThemeSchemaService::capture()`, then `FeatureSchema::split()`: what is reached only from its sections is
+   **own** (goes in `schema.json` items); what other sections, globals, category groups, volumes or the page
+   builder also use is **needs** (the base theme has it; a site needs it first).
+2. `SiteKitContent::exportToDir()` with its section UIDs and the list page: every live entry (nested ones too),
+   their pictures (original files), folders, links.
+3. Fingerprint = md5 of the schema items, needs and the content signatures (timestamps ignored), kept in the
+   manifest: "Nothing changed" compares it with the library's.
+4. Pictures over 400 KB are scaled to 1600 px wide (JPEG / PNG / WebP, quality 80), and `assets.json` gets the new
+   size. Packages over `PackageZip` limits (400 files, 80 MB) are refused.
+
+Console: `php craft site7-studio/features/check <handle>`, `build <handle> [--version=]`, `build-all` (skips
+unchanged packages, gives changed ones the next patch). Tests: `FeatureSchemaTest`.
+
+The 8 packages at 1.0.0: Blog 3.3 MB, Case Studies 3.1 MB, Gallery 16 MB (a 10 MB video), People 1.9 MB,
+Portfolio 5.4 MB, Pricing 0.2 MB, Shop 15 MB, Testimonials 2.3 MB. Pricing has no list page: its preview was taken
+from /price.
+
+## 3. Plan (next steps)
 
 | Step | What |
 |---|---|
-| 2 | On the engine (library makers): New feature, Check, Add / Update in library; schema and sample content for the 8 features |
 | 3 | Install on a site: schema, list page, template, menu link, sample entries; section placed under its sidebar heading |
 | 4 | Elements that need a feature are off without it; the Content List section dropdown shows installed sections only |
 | 5 | Update: adds only (new fields, entry types, settings), never removes data |
