@@ -10,8 +10,7 @@ use site7\studio\Site7Studio;
 
 /**
  * Backs the Packages tab's downloads part: Commerce24's own download/purchase
- * history, plus (on the site the Theme is built on) this site's local
- * .s7pkg export history, read straight off disk.
+ * history.
  */
 class DownloadService extends Component
 {
@@ -79,44 +78,6 @@ class DownloadService extends Component
         usort($downloads, fn($a, $b) => (strtotime((string)($b['date'] ?? '')) ?: 0) <=> (strtotime((string)($a['date'] ?? '')) ?: 0));
 
         return array_slice($downloads, 0, $limit);
-    }
-
-    /**
-     * This site's local .s7pkg export history: the files in
-     * storage/site7-studio/exports/ of packages this site still has (the
-     * Theme and designs), newest first, at most $limit. Local-only; never
-     * calls Commerce24.
-     */
-    public function getExportHistory(int $limit = 20): array
-    {
-        $handles = array_flip(array_map(
-            fn($record) => $record->handle,
-            Site7Studio::getInstance()->packageManager->getAllPackages()
-        ));
-        $exports = array_values(array_filter(
-            $this->listLocalArchives(Craft::getAlias('@storage') . '/site7-studio/exports'),
-            fn($item) => isset($handles[self::exportHandle($item['fileName'])])
-        ));
-
-        return array_slice($exports, 0, $limit);
-    }
-
-    /** The package handle of an export file name: <handle>-<version>-<YmdHis>.s7pkg */
-    public static function exportHandle(string $fileName): string
-    {
-        return (string)preg_replace('/-\d+\.\d+\.\d+(?:[-+][\w.]+)?-\d{14}\.s7pkg$/', '', $fileName);
-    }
-
-    private function listLocalArchives(string $directory): array
-    {
-        $files = glob($directory . '/*.s7pkg') ?: [];
-        usort($files, fn($a, $b) => filemtime($b) <=> filemtime($a));
-
-        return array_map(fn($file) => [
-            'fileName' => basename($file),
-            'size' => filesize($file) ?: 0,
-            'date' => date('Y-m-d H:i:s', filemtime($file)),
-        ], $files);
     }
 
     private function fetch(string $endpoint): array

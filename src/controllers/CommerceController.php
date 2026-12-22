@@ -131,10 +131,6 @@ class CommerceController extends Controller
                 $data['purchasedPackages'] = $plugin->downloads->getPurchasedPackages();
                 $data['purchasedAddOns'] = $plugin->downloads->getPurchasedAddOns();
                 $data['downloadHistory'] = $plugin->downloads->getDownloadHistory();
-                // Exports (library/publish) only happen on the site the Theme is built on.
-                $data['exportHistory'] = \site7\studio\services\library\LibraryUpdater::isAuthorSite()
-                    ? $plugin->downloads->getExportHistory()
-                    : null;
                 break;
             case 'account':
                 $data['connected'] = $plugin->commerceClient->isConfigured();
