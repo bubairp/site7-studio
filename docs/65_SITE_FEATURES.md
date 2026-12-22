@@ -278,8 +278,39 @@ answers 200 without the table, 76 pages 200; installed again: entries, Team page
 table shows its plans, 87 pages 200, no project config left over. On the engine: refused (library's own site).
 Tests: `FeatureUninstallerTest`.
 
-## 7. Plan (next steps)
+## 7. The Theme without features (step 7, done)
 
-| Step | What |
-|---|---|
-| 7 | Theme build with the default list as base sections, zip / Import, docs, tests |
+The Theme never carries a site feature (the user chose this): a new site gets the default sections, and Blog, People,
+Shop… come only from Library → Features, so each has one way in and out (`ThemeFeatures`).
+
+- **Build** (`theme/build`, new `--version`): the library's features with sections on this site are left out. Each
+  feature's own parts (`FeatureSchema::split`, one feature at a time) leave `schema.json`; parts two features share,
+  or a feature shares with the base, stay (they are what the features "need", so a feature installs on a fresh
+  site). Feature sections' settings content (testimonials, pricing plans, categories) stays out of `content/`.
+  `theme.json` gets `features` (handle → version) and `featureSectionUids`. Every other section is base; a
+  `--base-sections` list can't name a feature's section. The Entries sidebar stays whole (Craft skips a section that
+  isn't there; an installed feature keeps its place when the Theme updates).
+- **Update** (`ThemeUpdater`): the content of feature sections, with what is nested in it and the pictures it uses,
+  is never compared, so an update from a Theme that still carried it (1.12.1) doesn't trash it. Structure updates
+  only add and change, so the features' parts missing from the new Theme stay.
+- **`addSections`** (older Themes' optional sections) skips a feature's sections.
+
+Theme `rp-craft-theme` **2.0.0** (handles renamed in §0, features out): 20 sections (Home, Contact, Standard Pages,
+Services, Sitemap, the system pages, General / Header / Footer / Theme settings, colours, fonts, CSS & JS, structured
+data, LLMs text, Saved Sections, Custom Cards, Entry Templates); 47 feature parts left out. Built into the engine's
+Library (gitignored; publishing it to Commerce24 is a separate step).
+
+Tested on **kit-fresh** (`~/my-project/sites/kit-fresh`, a new DDEV site: fresh Craft 5.12.6, Site7 Studio, Theme
+2.0.0 from the engine's Library, no Commerce24, the library mounted read-only): the Theme installed with the 20
+sections and no feature; all 8 features installed from Library → Features (People first) with their samples,
+list pages, menu links and Entry templates, authors linked as on the engine (7 of 9 posts); 63 pages answer 200;
+Testimonials uninstalled (to the trash) and installed again (brought back). On kit-test (the engine copy with
+Theme 1.12.1): the structure and content update 1.12.1 → 2.0.0 trashed nothing; 50 elements of feature content in
+the old Theme were left alone (then put back from a snapshot). Tests: `ThemeFeaturesTest`.
+
+## 8. Next (not started)
+
+| What |
+|---|
+| Agent 7's site build installs the features a brief needs (Blog, Shop…) on the new site |
+| Publish Theme 2.0.0 and the feature packages to Commerce24 |

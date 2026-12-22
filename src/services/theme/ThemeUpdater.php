@@ -381,6 +381,10 @@ class ThemeUpdater extends ThemeInstaller
         foreach ($absent as $sectionHandle) {
             $skipIds = array_merge($skipIds, $oldMeta['sectionContent'][$sectionHandle] ?? [], $meta['sectionContent'][$sectionHandle] ?? []);
         }
+        // Site features' content is theirs (docs/65 §7): an update from a Theme that still carried it must not trash
+        // it because the new Theme hasn't it
+        $featureSectionUids = array_keys(array_merge((array) ($oldMeta['featureSectionUids'] ?? []), (array) ($meta['featureSectionUids'] ?? [])));
+        $skipIds = array_merge($skipIds, ThemeFeatures::contentIds($baseline, $featureSectionUids), ThemeFeatures::contentIds($dir, $featureSectionUids));
         $oldSchema = $schemaService->forThisSite(ThemeSchemaService::withoutSections(json_decode((string)file_get_contents("{$baseline}/" . ThemeSchemaService::FILE), true), $absent));
         $newSchema = $schemaService->forThisSite(ThemeSchemaService::withoutSections(json_decode((string)file_get_contents("{$dir}/" . ThemeSchemaService::FILE), true), $absent));
         $oldItems = array_column($oldSchema['items'], 'config', 'path');

@@ -29,6 +29,10 @@ use site7\studio\Site7Studio;
  * With base sections (docs/49 §2c) every other section is optional: it
  * stays in schema.json and content/, but installs only when a page or
  * pack needs it (ThemeInstaller::addSections()).
+ *
+ * Site features (docs/65 §7: Blog, People, Shop…) are left out: their own
+ * sections, entry types and fields and their content come from Library →
+ * Features (ThemeFeatures).
  */
 class ThemeBuilder extends Component
 {
@@ -66,16 +70,33 @@ class ThemeBuilder extends Component
         $pricingType = self::existingPricingType($final);
         $version ??= self::existingVersion($final);
         $name = self::existingName($final) ?? $name;
-        $baseSections ??= (json_decode((string)@file_get_contents("{$final}/" . self::META_FILE), true) ?: [])['baseSections'] ?? null;
         $projectConfig = Craft::$app->getProjectConfig();
+        // Site features (docs/65 §7) never travel with the Theme: they come from Library → Features.
+        $features = ThemeFeatures::onThisSite();
+        $featureSectionUids = [];
+        foreach ($projectConfig->get('sections') ?? [] as $uid => $section) {
+            foreach ($features as $feature) {
+                if (in_array($section['handle'], $feature['sections'], true)) {
+                    $featureSectionUids[$uid] = $section['handle'];
+                }
+            }
+        }
+        // Without features, a rebuild keeps the earlier base list; with them, every other section is base unless
+        // a list is given (the earlier list predates the features and names their sections)
+        if (!$features) {
+            $baseSections ??= (json_decode((string)@file_get_contents("{$final}/" . self::META_FILE), true) ?: [])['baseSections'] ?? null;
+        }
         $optionalSections = [];
         if ($baseSections) {
             $handles = array_column($projectConfig->get('sections') ?? [], 'handle');
             if ($unknown = array_diff($baseSections, $handles)) {
                 throw new \Exception('These base sections are not on this site: ' . implode(', ', $unknown));
             }
+            if ($inFeatures = array_intersect($baseSections, $featureSectionUids)) {
+                throw new \Exception('These are site features’ sections, which come from Library → Features: ' . implode(', ', $inFeatures));
+            }
             foreach ($projectConfig->get('sections') ?? [] as $uid => $section) {
-                if (!in_array($section['handle'], $baseSections, true)) {
+                if (!in_array($section['handle'], $baseSections, true) && !isset($featureSectionUids[$uid])) {
                     $optionalSections[$uid] = $section['handle'];
                 }
             }
@@ -85,6 +106,8 @@ class ThemeBuilder extends Component
 
         // Structure.
         $schema = (new ThemeSchemaService())->capture($pageBuilderUid);
+        $withoutFeatures = ThemeFeatures::withoutFeatureItems($schema, array_column($features, 'sections'));
+        $schema = $withoutFeatures['schema'];
         file_put_contents("{$dir}/" . ThemeSchemaService::FILE, $this->json($schema));
 
         // Plugins: every installed plugin except Site7 Studio itself, with its project config.
@@ -160,7 +183,7 @@ class ThemeBuilder extends Component
             foreach ($section['siteSettings'] ?? [] as $siteSettings) {
                 $hasUrls = $hasUrls || !empty($siteSettings['hasUrls']);
             }
-            if (!$hasUrls && !isset($visitorSections[$uid])) {
+            if (!$hasUrls && !isset($visitorSections[$uid]) && !isset($featureSectionUids[$uid])) {
                 $settingsSections[$uid] = $section['handle'];
             }
         }
@@ -190,6 +213,10 @@ class ThemeBuilder extends Component
             'settingsSections' => array_values($settingsSections),
             'content' => $content,
             'baseSections' => $baseSections ? array_values($baseSections) : null,
+            // Site features left out (docs/65 §7): handle => version built against, and their sections by UID
+            'features' => $features ? array_map(fn ($f) => $f['version'], $features) : new \stdClass(),
+            'featureSectionUids' => $featureSectionUids ?: new \stdClass(),
+            'featureItemsLeftOut' => count($withoutFeatures['dropped']),
             'optionalSections' => array_values($optionalSections),
             'baseContentIds' => $baseContentIds,
             'sectionContent' => $sectionContent ?: new \stdClass(),

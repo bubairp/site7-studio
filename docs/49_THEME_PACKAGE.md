@@ -58,6 +58,8 @@ A site sees only the sections it uses: built with `--base-sections`, the Theme i
 
 Site7 Engine's base sections: Home, Contact, Standard Pages, Sitemap, Page Error, Page Maintenance, Page Not Found, General, Header, Footer, Theme Settings, Color Library, Font Library, Additional CSS & JS, Google Structure Data, LLMs Text. The 18 others come with the packs (`51` §2a).
 
+**Since Theme 2.0.0 (2026-12-22, `65` §7):** site features (Blog, Case Studies, Portfolio, People, Shop, Gallery, Testimonials, Pricing) are not in the Theme at all: they install from Library → Features. Every other section of the author site is base (20 in Site7 Engine, Services included); `optionalSections` is empty, and a Theme update never touches a feature's content.
+
 ## 2d. Composer: Site7 Studio stays the site's own, plugin folders travel (2026-10-08)
 
 A site can install Site7 Studio from Git, a local folder or Packagist, so the Theme never decides how (`ComposerFiles`, unit-tested):

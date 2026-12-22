@@ -449,9 +449,15 @@ class ThemeInstaller extends SiteKitInstaller
         }
 
         $entries = Craft::$app->getEntries();
+        // A site feature's sections come from Library → Features (docs/65 §7), even from an older Theme that has them
+        $featureSections = [];
+        foreach (\site7\studio\services\features\FeatureCatalog::all() as $feature) {
+            $featureSections = array_merge($featureSections, \site7\studio\services\features\FeatureCatalog::sectionHandles($feature['manifest']));
+        }
         $add = array_values(array_filter(
             array_unique($handles ?? $optional),
             fn($sectionHandle) => in_array($sectionHandle, $optional, true) && $entries->getSectionByHandle($sectionHandle) === null
+                && !in_array($sectionHandle, $featureSections, true)
         ));
         if (!$add) {
             return [];

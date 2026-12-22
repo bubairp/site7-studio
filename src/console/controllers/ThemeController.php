@@ -19,13 +19,16 @@ class ThemeController extends Controller
     /** @var string|null comma-separated handles of the sections every site gets; the rest install with the pages that need them */
     public ?string $baseSections = null;
 
+    /** @var string|null build: the new version (empty: the package's version stays) */
+    public ?string $version = null;
+
     /** @var bool theme/migrate: only report what it would do */
     public bool $dryRun = false;
 
     public function options($actionID): array
     {
         return array_merge(parent::options($actionID), match ($actionID) {
-            'build' => ['baseSections'],
+            'build' => ['baseSections', 'version'],
             'migrate' => ['dryRun'],
             default => [],
         });
@@ -33,12 +36,12 @@ class ThemeController extends Controller
 
     /**
      * Builds a Theme package from this site into the Library.
-     * Usage: php craft site7-studio/theme/build "RP Craft Theme" [--base-sections=home,contact,header,...]
+     * Usage: php craft site7-studio/theme/build "RP Craft Theme" [--base-sections=home,contact,header,...] [--version=2.0.0]
      */
     public function actionBuild(string $name): int
     {
         $base = $this->baseSections !== null ? array_values(array_filter(array_map('trim', explode(',', $this->baseSections)))) : null;
-        $result = (new ThemeBuilder())->build($name, null, $base);
+        $result = (new ThemeBuilder())->build($name, $this->version ?: null, $base);
         $meta = $result['meta'];
 
         $this->stdout("Built {$result['path']}\n", Console::FG_GREEN);
@@ -46,6 +49,10 @@ class ThemeController extends Controller
         $this->stdout('Structure: ' . json_encode($meta['structure']) . "\n");
         $this->stdout("Page builder '{$meta['pageBuilderField']}' with its {$meta['pageBuilderBlocks']} block type(s) and their elements\n");
         $this->stdout('Settings content: ' . implode(', ', $meta['settingsSections']) . ' - ' . json_encode($meta['content']['counts'] ?? []) . "\n");
+        if ((array) $meta['features']) {
+            $this->stdout('Site features left out (Library → Features): ' . implode(', ', array_keys((array) $meta['features']))
+                . " - {$meta['featureItemsLeftOut']} sections, entry types and fields\n");
+        }
         if ($meta['optionalSections']) {
             $this->stdout('Optional sections (installed with the pages that need them): ' . implode(', ', $meta['optionalSections']) . "\n");
         }
