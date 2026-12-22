@@ -6,6 +6,7 @@ use craft\console\Controller;
 use site7\studio\services\features\FeatureBuilder;
 use site7\studio\services\features\FeatureCatalog;
 use site7\studio\services\features\FeatureInstaller;
+use site7\studio\services\features\FeatureUninstaller;
 use site7\studio\services\features\FeatureUpdater;
 use site7\studio\services\sections\PackageVersion;
 use yii\console\ExitCode;
@@ -21,8 +22,9 @@ use yii\helpers\Console;
  *
  * And for any site (docs/65 §3), where admin changes are allowed:
  *
- *   php craft site7-studio/features/install <handle> [--samples=0] [--dry-run]
+ *   php craft site7-studio/features/install <handle> [--samples=0] [--restore=0] [--dry-run]
  *   php craft site7-studio/features/update <handle> [--dry-run]
+ *   php craft site7-studio/features/uninstall <handle> [--trash=1] [--dry-run]
  */
 class FeaturesController extends Controller
 {
@@ -31,15 +33,20 @@ class FeaturesController extends Controller
 
     /** install / import-content: with the sample entries (1) or the list page only (0) */
     public int $samples = 1;
-    /** install / update: only say what it would do */
+    /** install / update / uninstall: only say what it would do */
     public bool $dryRun = false;
+    /** install: bring its entries from an earlier uninstall back from the trash (1), or leave them there (0) */
+    public int $restore = 1;
+    /** uninstall: move its entries to the trash first (1) */
+    public int $trash = 0;
 
     public function options($actionID): array
     {
         return array_merge(parent::options($actionID), match ($actionID) {
             'build' => ['version'],
-            'install' => ['samples', 'dryRun'],
+            'install' => ['samples', 'restore', 'dryRun'],
             'update' => ['dryRun'],
+            'uninstall' => ['trash', 'dryRun'],
             'import-content' => ['samples'],
             default => [],
         });
@@ -74,7 +81,7 @@ class FeaturesController extends Controller
             return ExitCode::OK;
         }
         try {
-            $result = $installer->install($feature, (bool) $this->samples, fn (string $line) => $this->stdout("  $line\n"));
+            $result = $installer->install($feature, (bool) $this->samples, fn (string $line) => $this->stdout("  $line\n"), (bool) $this->restore);
         } catch (\Throwable $e) {
             $this->stderr("Not installed: {$e->getMessage()}\n", Console::FG_RED);
 
@@ -133,6 +140,58 @@ class FeaturesController extends Controller
             $this->stdout("  Note: $note\n", Console::FG_YELLOW);
         }
         $this->stdout("$title updated to {$check['to']}.\n", Console::FG_GREEN);
+
+        return ExitCode::OK;
+    }
+
+    /** Takes an installed feature off this site (docs/65 §6) */
+    public function actionUninstall(string $handle): int
+    {
+        $feature = $this->feature($handle);
+        if (!$feature) {
+            return ExitCode::DATAERR;
+        }
+        $uninstaller = new FeatureUninstaller();
+        $check = $uninstaller->check($feature);
+        $title = (string) ($feature['manifest']['title'] ?? $handle);
+        $this->stdout(sprintf("%s: %d entries, list page: %s, menu links: %s, templates off: %s\n", $title, $check['entries'],
+            $check['listPage'] ?? '-', implode(', ', $check['menu']) ?: '-', implode(', ', $check['templates']) ?: '-'));
+        foreach ($check['remove'] as $line) {
+            $this->stdout("  Removes: $line\n");
+        }
+        foreach ($check['keep'] as $line) {
+            $this->stdout("  Keeps (used elsewhere): $line\n");
+        }
+        foreach ($check['uses'] as $line) {
+            $this->stdout("  Shows nothing until installed again: $line\n", Console::FG_YELLOW);
+        }
+        foreach ($check['notes'] as $note) {
+            $this->stdout("  Note: $note\n", Console::FG_YELLOW);
+        }
+        $errors = $check['errors'];
+        if ($check['entries'] > 0 && !$this->trash) {
+            $errors[] = "Its sections have {$check['entries']} entries: add --trash=1 to move them to the trash, or delete them first.";
+        }
+        if ($errors) {
+            foreach ($errors as $error) {
+                $this->stderr("  $error\n", Console::FG_RED);
+            }
+
+            return ExitCode::UNSPECIFIED_ERROR;
+        }
+        if ($this->dryRun) {
+            $this->stdout("Dry run: nothing changed.\n");
+
+            return ExitCode::OK;
+        }
+        try {
+            $uninstaller->uninstall($feature, (bool) $this->trash, fn (string $line) => $this->stdout("  $line\n"));
+        } catch (\Throwable $e) {
+            $this->stderr("Not uninstalled: {$e->getMessage()}\n", Console::FG_RED);
+
+            return ExitCode::UNSPECIFIED_ERROR;
+        }
+        $this->stdout("$title uninstalled.\n", Console::FG_GREEN);
 
         return ExitCode::OK;
     }

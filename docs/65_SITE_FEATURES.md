@@ -249,9 +249,37 @@ default kept), re-created the field, kept the rename, recorded 1.0.0, and the 4 
 nothing to add; 87 pages answer 200. On the engine every feature shows nothing to add and nothing kept. Tests:
 `FeatureUpdaterTest`.
 
-## 6. Plan (next steps)
+## 6. Uninstalling a feature (step 6, done)
+
+A feature's page → **Uninstall…** (admins, where admin changes are allowed; not on the library's own site, where
+the packages are made: `authorSite`). Console: `php craft site7-studio/features/uninstall <handle> [--trash=1] [--dry-run]`.
+
+The check screen lists what goes, what stays and the pages that will show nothing of it. Its sections' entries stop
+it unless **Move its N entries to the trash** is ticked (the user chose a checkbox, default off). Pages that still use
+the feature don't stop it (the user chose "off"): its elements (`FeatureElements::NEEDS`) and Content Lists of its
+sections stay on their pages, visitors see nothing, Page Studio and preview show a note (`builderElementMissing`,
+`builderListMissing`); installing the feature again brings them back as they were.
+
+`FeatureUninstaller`, in order: backup; menu links to its list page or entries removed (sub-links move up); its
+entries to the trash (when ticked); its list page to the trash (Pages stays, so it can be brought back there); its
+Entry templates switched off (kept); its sections out of the Entries sidebar (a heading left empty goes too); its
+sections, entry types, fields and category / tag groups removed, except the ones something outside the feature uses
+(`usedElsewhere`: the project config without the feature's own items and the parts that only name UIDs: users,
+elementSources, graphql, meta); the record removed. Pictures and volumes stay. A failed step puts the backup back.
+
+**Installing again.** The sections come back with their old IDs (Craft restores them by UID), so their trashed
+entries belong to them again. Install then offers **Bring back its N entries from the trash** (default on) instead of
+the samples (which carry the same UIDs and can't come over them); off: they stay in the trash and the sections start
+empty. A list page in the trash comes back either way, and with it the menu link.
+
+Tested on kit-test: Pricing (12 entries, Pricing Table on 3 pages) and People (8 entries, Team page and menu link,
+2 templates, a Content List on About): refused without the trash box; with it, everything above happened, /price
+answers 200 without the table, 76 pages 200; installed again: entries, Team page, menu link and templates back, the
+table shows its plans, 87 pages 200, no project config left over. On the engine: refused (library's own site).
+Tests: `FeatureUninstallerTest`.
+
+## 7. Plan (next steps)
 
 | Step | What |
 |---|---|
-| 6 | Uninstall: refused while there are entries or uses (Content Lists, menu links, a template that is on, the list page); else backup, then delete |
 | 7 | Theme build with the default list as base sections, zip / Import, docs, tests |

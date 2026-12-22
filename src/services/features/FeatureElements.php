@@ -47,6 +47,18 @@ final class FeatureElements
         return $need && !self::sectionHere($need[1]) ? $need[0] : null;
     }
 
+    /** The missing feature's title (from the library when it has the package), for a note in the editor */
+    public static function missingTitle(string $element): ?string
+    {
+        $feature = self::missingFeature($element);
+        if ($feature === null) {
+            return null;
+        }
+        $package = FeatureCatalog::find($feature);
+
+        return (string) ($package['manifest']['title'] ?? ucfirst($feature));
+    }
+
     /** The section a Content List dropdown value shows */
     public static function listSection(string $value): string
     {

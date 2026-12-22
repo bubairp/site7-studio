@@ -27,6 +27,9 @@
             {{- status.update ? 'Update to {version}…'|t('site7-studio', {version: m.version ?? '?'}) : 'Check for changes…'|t('site7-studio') -}}
         </a>
     {% endif %}
+    {% if currentUser.admin and status.state != 'none' and not authorSite %}
+        <a href="{{ url('site7-studio/features/' ~ feature.handle ~ '/uninstall') }}" class="btn">{{ 'Uninstall…'|t('site7-studio') }}</a>
+    {% endif %}
     {% if canMake %}
         <a href="{{ url('site7-studio/features/' ~ feature.handle ~ '/edit') }}" class="btn submit">{{ 'Update in library…'|t('site7-studio') }}</a>
     {% endif %}

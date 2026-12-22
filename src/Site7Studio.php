@@ -286,6 +286,7 @@ class Site7Studio extends Plugin
                 // Install on this site (docs/65 §3)
                 $event->rules['site7-studio/features/<handle:[a-z0-9\-]+>/install'] = 'site7-studio/features/install';
                 $event->rules['site7-studio/features/<handle:[a-z0-9\-]+>/update'] = 'site7-studio/features/update';
+                $event->rules['site7-studio/features/<handle:[a-z0-9\-]+>/uninstall'] = 'site7-studio/features/uninstall';
                 $event->rules['site7-studio/features/<handle:[a-z0-9\-]+>/image'] = 'site7-studio/features/image';
                 $event->rules['site7-studio/features/<handle:[a-z0-9\-]+>'] = 'site7-studio/features/view';
                 // Without this explicit rule, Craft's CP falls back to

@@ -1,0 +1,82 @@
+{#
+ # Library → a feature → Uninstall (docs/65 §6): what goes, what stays, the pages that will show nothing of it, and
+ # "Move its entries to the trash". Runs in the background with a backup first.
+ #}
+{% extends "_layouts/cp" %}
+{% import "_includes/forms" as forms %}
+{% set selectedSubnavItem = "library" %}
+{% set title = 'Uninstall “{title}”'|t('site7-studio', {title: title}) %}
+{% set crumbs = [
+    { label: 'Library'|t('site7-studio'), url: url('site7-studio/sections') },
+    { label: 'Features'|t('site7-studio'), url: url('site7-studio/features') },
+    { label: feature.manifest.title ?? feature.handle, url: url('site7-studio/features/' ~ feature.handle) },
+] %}
+
+{% block sidebar %}
+    {% include "site7-studio/_components/sidebar" with { selectedItem: 'features' } only %}
+{% endblock %}
+
+{% block content %}
+    <div class="readable site7-publish">
+        <h2>{{ 'What goes'|t('site7-studio') }}</h2>
+        <ul class="site7-package-facts">
+            {% for s in check.sections %}
+                <li>
+                    {{ 'Section “{name}”'|t('site7-studio', {name: s.name}) }}:
+                    {% if s.entries %}
+                        <a href="{{ cpUrl('entries/' ~ s.handle) }}">{{ '{count, plural, =1{# entry} other{# entries}}'|t('site7-studio', {count: s.entries}) }}</a>
+                    {% else %}
+                        {{ 'no entries'|t('site7-studio') }}
+                    {% endif %}
+                </li>
+            {% endfor %}
+            {% for line in check.remove|filter(l => not (l starts with 'Section ')) %}<li>{{ line }}</li>{% endfor %}
+            {% if check.listPage %}<li>{{ 'List page “{title}”: to the trash (Pages → Trashed brings it back)'|t('site7-studio', {title: check.listPage}) }}</li>{% endif %}
+            {% for name in check.menu %}<li>{{ 'Menu link “{name}”'|t('site7-studio', {name: name}) }}</li>{% endfor %}
+        </ul>
+
+        <h2>{{ 'What stays'|t('site7-studio') }}</h2>
+        <ul class="site7-package-facts">
+            {% for line in check.keep %}<li>{{ '{item}: used elsewhere on the site'|t('site7-studio', {item: line}) }}</li>{% endfor %}
+            {% for handle in check.templates %}<li>{{ 'Entry template “{handle}”: switched off, kept'|t('site7-studio', {handle: handle}) }}</li>{% endfor %}
+            <li>{{ 'Pictures and their volumes'|t('site7-studio') }}</li>
+        </ul>
+
+        {% if check.uses|length %}
+            <h2>{{ 'Pages that will show nothing of it'|t('site7-studio') }}</h2>
+            <p class="light">{{ 'These stay on their pages: visitors see nothing, Page Studio shows a note. Installing the feature again brings them back as they were.'|t('site7-studio') }}</p>
+            <ul class="site7-package-facts">
+                {% for line in check.uses %}<li>{{ line }}</li>{% endfor %}
+            </ul>
+        {% endif %}
+
+        {% if check.notes|length %}
+            <h2>{{ 'Good to know'|t('site7-studio') }}</h2>
+            <ul class="site7-package-facts">
+                {% for note in check.notes %}<li>{{ note }}</li>{% endfor %}
+            </ul>
+        {% endif %}
+
+        {% if check.errors|length %}
+            <h2>{{ 'It can’t be uninstalled'|t('site7-studio') }}</h2>
+            <ul class="errors">
+                {% for error in check.errors %}<li>{{ error }}</li>{% endfor %}
+            </ul>
+        {% else %}
+            <form method="post" accept-charset="UTF-8">
+                {{ csrfInput() }}
+                {% if check.entries %}
+                    {{ forms.checkboxField({
+                        label: 'Move its {count} entries to the trash'|t('site7-studio', {count: check.entries}),
+                        instructions: 'Without this it stops while its sections have entries. The backup taken first brings everything back.'|t('site7-studio'),
+                        name: 'trash',
+                        checked: false,
+                    }) }}
+                {% endif %}
+                <p class="light">{{ 'A backup of the database and the project config is taken first. On dev or staging: deploy afterwards to bring it live.'|t('site7-studio') }}</p>
+                <button type="submit" class="btn submit">{{ 'Uninstall'|t('site7-studio') }}</button>
+                <a class="btn" href="{{ url('site7-studio/features/' ~ feature.handle) }}">{{ 'Cancel'|t('site7-studio') }}</a>
+            </form>
+        {% endif %}
+    </div>
+{% endblock %}

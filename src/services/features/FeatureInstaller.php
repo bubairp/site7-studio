@@ -46,7 +46,7 @@ final class FeatureInstaller
         $dir = $feature['dir'];
         $errors = $feature['errors'];
         $notes = [];
-        $report = ['create' => 0, 'reuse' => 0, 'entries' => 0, 'pictures' => 0, 'listPage' => null, 'keepsPage' => false, 'menu' => null, 'templates' => []];
+        $report = ['create' => 0, 'reuse' => 0, 'entries' => 0, 'pictures' => 0, 'listPage' => null, 'keepsPage' => false, 'menu' => null, 'templates' => [], 'trashed' => 0];
 
         if (!is_file("$dir/" . FeatureBuilder::SCHEMA_FILE) || !is_file("$dir/" . FeatureStatus::CONTENT_FILE)) {
             $errors[] = 'The package has no schema or content yet: the library team builds it first.';
@@ -75,12 +75,18 @@ final class FeatureInstaller
 
         $content = self::contentRows($dir);
         $sectionUids = self::sectionUids($schema);
+        $report['trashed'] = count(self::trashedEntries($sectionUids));
+        if ($report['trashed']) {
+            $notes[] = "{$report['trashed']} of its entries from before are in the trash: bring them back, or its sections start empty (the package’s samples can’t come over them).";
+        }
         $page = self::pageRow($content, (string) ($m['listPage']['slug'] ?? ''), $sectionUids);
         $report['entries'] = count(self::topEntryIds($content, $sectionUids));
         $report['pictures'] = count($content['assets']);
         if ($page !== null) {
             $report['listPage'] = (string) ($m['listPage']['title'] ?? $m['listPage']['slug']);
-            if (self::pageHere((string) $m['listPage']['slug'])) {
+            if (self::trashedPage((string) $m['listPage']['slug'])) {
+                $notes[] = 'Its list page /' . $m['listPage']['slug'] . ' is in the trash: it comes back from there.';
+            } elseif (self::pageHere((string) $m['listPage']['slug'])) {
                 $report['keepsPage'] = true;
                 $notes[] = 'This site has a page /' . $m['listPage']['slug'] . ' already: it is kept, the package’s isn’t added.';
             }
@@ -116,7 +122,7 @@ final class FeatureInstaller
      * @return array{check: array, content: array, menu: ?string, templates: string[], notes: string[], backup: string}
      * @throws \Exception when the check fails, or a step fails (the backup is put back first)
      */
-    public function install(array $feature, bool $samples, ?callable $log = null): array
+    public function install(array $feature, bool $samples, ?callable $log = null, bool $restore = true): array
     {
         $log ??= static fn (string $line) => null;
         $check = $this->check($feature);
@@ -136,6 +142,24 @@ final class FeatureInstaller
 
             self::placeInSidebar($m, $schema);
             $log('Entries sidebar: placed under its headings');
+
+            // Uninstalled before (docs/65 §6): its entries and list page wait in the trash. They come back from there
+            // (when asked), instead of the package's samples, which carry the same UIDs and can't come over them.
+            $restored = 0;
+            if ($check['trashed']) {
+                if ($restore) {
+                    $restored = $this->restoreEntries(self::trashedEntries(self::sectionUids($schema)));
+                    $log("Entries: {$restored} brought back from the trash");
+                } else {
+                    $log('Entries: the ones in the trash stay there; its sections start empty');
+                }
+                $samples = false;
+            }
+            $trashedPage = self::trashedPage((string) ($m['listPage']['slug'] ?? ''));
+            if ($trashedPage) {
+                $this->restoreEntries([$trashedPage]);
+                $log("List page “{$trashedPage->title}”: brought back from the trash");
+            }
 
             $content = $this->importContent($handle, $samples);
             $log('Content: ' . ($content['entries'] ?? 0) . ' entries, ' . ($content['assetFiles'] ?? 0) . ' picture files'
@@ -161,6 +185,7 @@ final class FeatureInstaller
                 'version' => (string) ($m['version'] ?? ''),
                 'fingerprint' => (string) ($m['fingerprint'] ?? ''),
                 'samples' => $samples,
+                'restored' => $restored,
                 'menuItem' => $menu['uid'] ?? null,
                 'installed' => date(DATE_ATOM),
             ], "Site7 Studio: feature {$handle} installed");
@@ -491,6 +516,47 @@ final class FeatureInstaller
         } catch (\Throwable $e) {
             Craft::error("Putting the feature backup $dir back failed: " . $e->getMessage(), 'site7-studio');
         }
+    }
+
+    /**
+     * Entries in the trash in the package's sections (an earlier uninstall): looked up by the sections' UIDs, as
+     * the sections themselves may be soft-deleted.
+     *
+     * @return \craft\elements\Entry[]
+     */
+    private static function trashedEntries(array $sectionUids): array
+    {
+        if (!$sectionUids) {
+            return [];
+        }
+        $ids = (new Query())->select(['id'])->from('{{%sections}}')->where(['uid' => $sectionUids])->column();
+
+        return $ids ? \craft\elements\Entry::find()->sectionId($ids)->trashed()->status(null)->site('*')->unique()->all() : [];
+    }
+
+    /** The list page in the trash, when there is no live page at its slug */
+    private static function trashedPage(string $slug): ?\craft\elements\Entry
+    {
+        if ($slug === '' || self::pageHere($slug)) {
+            return null;
+        }
+
+        return \craft\elements\Entry::find()->section(FeatureStatus::PAGES_SECTION)->slug($slug)->trashed()->status(null)->one();
+    }
+
+    /** @param \craft\elements\Entry[] $entries */
+    private function restoreEntries(array $entries): int
+    {
+        $count = 0;
+        foreach ($entries as $entry) {
+            if (Craft::$app->getElements()->restoreElement($entry)) {
+                $count++;
+            } else {
+                Craft::warning("Feature install: couldn’t bring entry {$entry->id} back from the trash", 'site7-studio');
+            }
+        }
+
+        return $count;
     }
 
     private static function pageHere(string $slug): bool

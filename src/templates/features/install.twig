@@ -21,7 +21,9 @@
         <h2>{{ 'What it adds'|t('site7-studio') }}</h2>
         <ul class="site7-package-facts">
             <li>{{ '{n} sections, entry types and fields ({here} here already)'|t('site7-studio', {n: check.create, here: check.reuse}) }}</li>
-            <li>{{ '{n} sample entries, {p} pictures'|t('site7-studio', {n: check.entries, p: check.pictures}) }}</li>
+            <li>{{ check.trashed
+                ? '{n} entries from the trash (from before it was uninstalled), not the samples'|t('site7-studio', {n: check.trashed})
+                : '{n} sample entries, {p} pictures'|t('site7-studio', {n: check.entries, p: check.pictures}) }}</li>
             {% if check.listPage %}
                 <li>{{ check.keepsPage
                     ? 'List page: this site’s own is kept'|t('site7-studio')
@@ -48,12 +50,22 @@
         {% else %}
             <form method="post" accept-charset="UTF-8">
                 {{ csrfInput() }}
-                {{ forms.checkboxField({
-                    label: 'With sample entries'|t('site7-studio'),
-                    instructions: 'Its sample entries and their pictures. Off: only the list page comes, and the sections start empty.'|t('site7-studio'),
-                    name: 'samples',
-                    checked: true,
-                }) }}
+                {% if check.trashed %}
+                    {# Uninstalled before (docs/65 §6): its entries wait in the trash and come back instead of the samples #}
+                    {{ forms.checkboxField({
+                        label: 'Bring back its {count} entries from the trash'|t('site7-studio', {count: check.trashed}),
+                        instructions: 'As they were before it was uninstalled. Off: they stay in the trash, and its sections start empty.'|t('site7-studio'),
+                        name: 'restore',
+                        checked: true,
+                    }) }}
+                {% else %}
+                    {{ forms.checkboxField({
+                        label: 'With sample entries'|t('site7-studio'),
+                        instructions: 'Its sample entries and their pictures. Off: only the list page comes, and the sections start empty.'|t('site7-studio'),
+                        name: 'samples',
+                        checked: true,
+                    }) }}
+                {% endif %}
                 <p class="light">{{ 'A backup of the database and the project config is taken first. On dev or staging: deploy afterwards to bring it live.'|t('site7-studio') }}</p>
                 <button type="submit" class="btn submit">{{ 'Install'|t('site7-studio') }}</button>
                 <a class="btn" href="{{ url('site7-studio/features/' ~ feature.handle) }}">{{ 'Cancel'|t('site7-studio') }}</a>
