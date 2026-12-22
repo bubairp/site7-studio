@@ -1,0 +1,115 @@
+{#
+ # Library → Add to library (docs/64): one Saved Section, Custom Card or Entry template as a library package.
+ #}
+{% extends "_layouts/cp" %}
+{% import "_includes/forms" as forms %}
+{% set inLibrary = state.package is not null %}
+{% set title = inLibrary ? 'Update in library'|t('site7-studio') : 'Add to library'|t('site7-studio') %}
+{% set selectedSubnavItem = "library" %}
+{% set kind = {section: 'Saved Section', card: 'Custom card', template: 'Entry template'}[state.type] %}
+{% set crumbs = [
+    { label: 'Library'|t('site7-studio'), url: url('site7-studio/sections', {type: state.type}) },
+    { label: entry.title, url: entry.cpEditUrl },
+] %}
+
+{% macro elementList(handles) %}
+    {%- set names = [] -%}
+    {%- for handle in handles -%}
+        {%- set et = craft.app.entries.getEntryTypeByHandle(handle) -%}
+        {%- set names = names|merge([et ? et.name : handle]) -%}
+    {%- endfor -%}
+    {{ names|join(', ') }}
+{% endmacro %}
+{% import _self as lib %}
+
+{% block content %}
+    <div class="readable site7-publish">
+        <p>
+            {{ '{kind} “{title}”'|t('site7-studio', {kind: kind|t('site7-studio'), title: entry.title}) }}
+            {% if inLibrary %}
+                · {{ 'In the library as {handle} {version}.'|t('site7-studio', {handle: state.handle, version: state.version}) }}
+            {% else %}
+                · {{ 'Not in the library yet.'|t('site7-studio') }}
+            {% endif %}
+        </p>
+        {% if inLibrary and state.changed %}
+            <p class="warning has-icon"><span class="icon" aria-hidden="true"></span><span>{{ 'It changed after it went to the library.'|t('site7-studio') }}</span></p>
+        {% endif %}
+        {% if inLibrary and not state.fromThis %}
+            <p class="warning has-icon"><span class="icon" aria-hidden="true"></span><span>{{ 'The library’s package was made from another entry (or before packages kept where they came from). Updating it puts this one in its place.'|t('site7-studio') }}</span></p>
+        {% endif %}
+        {% if hasDrafts %}
+            <p class="light">{{ 'The library gets the published version, not unsaved drafts.'|t('site7-studio') }}</p>
+        {% endif %}
+
+        {% if check %}
+            <div class="site7-publish-check" role="status">
+                <h2>{{ 'Check'|t('site7-studio') }}</h2>
+                {% for message in check.errors %}
+                    <p class="error has-icon"><span class="icon" aria-hidden="true"></span><span>{{ message }}</span></p>
+                {% endfor %}
+                {% for message in check.warnings %}
+                    <p class="warning has-icon"><span class="icon" aria-hidden="true"></span><span>{{ message }}</span></p>
+                {% endfor %}
+                {% if not check.errors %}
+                    <p class="success has-icon"><span class="icon" aria-hidden="true"></span><span>{{ 'It can go to the library.'|t('site7-studio') }}</span></p>
+                {% endif %}
+                {% if check.elements ?? false %}
+                    <p class="light">{{ 'Elements: {list}'|t('site7-studio', {list: lib.elementList(check.elements)|trim}) }}
+                        · {{ '{count, plural, =1{1 picture} other{# pictures}}'|t('site7-studio', {count: check.images}) }}
+                        · {{ check.size|filesize }}</p>
+                {% endif %}
+            </div>
+        {% endif %}
+
+        <form method="post" accept-charset="UTF-8">
+            {{ csrfInput() }}
+            {{ actionInput('site7-studio/library-publish/save') }}
+            {{ hiddenInput('entryId', entry.id) }}
+
+            {{ forms.textField({
+                label: 'Handle'|t('site7-studio'),
+                instructions: inLibrary ? 'A package keeps its handle.'|t('site7-studio') : 'Lower case words joined by dashes. It becomes the slug where it is installed.'|t('site7-studio'),
+                name: 'handle',
+                value: values.handle,
+                disabled: inLibrary,
+                required: true,
+                code: true,
+            }) }}
+            {{ forms.textField({
+                label: 'Title'|t('site7-studio'),
+                name: 'title',
+                value: values.title,
+                required: true,
+            }) }}
+            {{ forms.textField({
+                label: 'Version'|t('site7-studio'),
+                instructions: inLibrary ? 'After the library’s {version}.'|t('site7-studio', {version: state.version}) : null,
+                name: 'version',
+                value: values.version,
+                required: true,
+                code: true,
+                size: 12,
+            }) }}
+            {{ forms.textareaField({
+                label: 'Description'|t('site7-studio'),
+                instructions: 'One line about what it is for. Shown on its library card.'|t('site7-studio'),
+                name: 'description',
+                value: values.description,
+                rows: 2,
+            }) }}
+            {{ forms.textField({
+                label: 'Category'|t('site7-studio'),
+                instructions: 'Like Services, Team, Pricing.'|t('site7-studio'),
+                name: 'category',
+                value: values.category,
+            }) }}
+
+            <div class="buttons">
+                <button type="submit" name="intent" value="check" class="btn">{{ 'Check'|t('site7-studio') }}</button>
+                <button type="submit" name="intent" value="save" class="btn submit">{{ title }}</button>
+            </div>
+            <p class="light smalltext">{{ 'It is written to {path}.'|t('site7-studio', {path: path ~ '/' ~ {section: 'sections', card: 'cards', template: 'templates'}[state.type]}) }}</p>
+        </form>
+    </div>
+{% endblock %}

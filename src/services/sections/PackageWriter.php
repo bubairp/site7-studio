@@ -39,6 +39,27 @@ final class PackageWriter
     /** @var array<string, true> big files left out (the editor adds their own) */
     private array $leftOut = [];
     private string $dir = '';
+    /** Fingerprint mode: nothing is written or copied, a picture is its asset and when it last changed */
+    private bool $dry = false;
+
+    /**
+     * What the entry holds now, as a short hash (docs/64 §4): its rows and own fields as the package would have
+     * them, pictures as asset + last change. Written in manifest.json ("fingerprint"), so the Library box can say
+     * when the entry changed after it went to the library. Its title is not in it (the package may have its own).
+     */
+    public function fingerprint(Entry $root): string
+    {
+        $this->dry = true;
+        $this->images = $this->elements = $this->requires = $this->leftOut = [];
+        try {
+            $content = $this->content($root, null);
+        } finally {
+            $this->dry = false;
+        }
+        unset($content['title']);
+
+        return substr(sha1(Json::encode($content, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)), 0, 16);
+    }
 
     /**
      * @param Entry $root a Container (builderContainer) or an entry of the builderSaved / customCards / entryTemplates sections
@@ -49,6 +70,7 @@ final class PackageWriter
         if (!preg_match('/^[a-z0-9]+(-[a-z0-9]+)*$/', $handle)) {
             throw new \InvalidArgumentException("Package handle \"$handle\" must be kebab-case.");
         }
+        $fingerprint = (new self())->fingerprint($root);
         $this->dir = rtrim($dir, '/') . '/' . $handle;
         // Where Agent 7 may use it (fits: written by the library repo's tools/fits.php, or by hand): kept on a new export
         $fits = null;
@@ -68,18 +90,8 @@ final class PackageWriter
         }
         $this->images = $this->elements = $this->requires = $this->leftOut = [];
 
-        $section = $root->getSection()?->handle;
-        $type = array_search($section, LibraryFolder::INSTALL_SECTIONS, true) ?: 'section';
-        $rowField = LibraryFolder::ROW_FIELDS[$type];
-        // A Saved Section / Custom Card / Entry template: its rows; a Container on a page: itself
-        $rows = $section ? $this->children($root, $rowField) : [$root];
-        $content = [
-            'format' => self::FORMAT,
-            'title' => $meta['title'] ?? (string) $root->title,
-            // A card's own fields, an Entry template's "Template for"
-            'fields' => $section && $type !== 'section' ? $this->fields($root, [$rowField]) : [],
-            'rows' => array_map(fn (Entry $row) => $this->node($row, 0), $rows),
-        ];
+        $type = self::typeOf($root);
+        $content = $this->content($root, $meta['title'] ?? null);
 
         $manifest = [
             'format' => self::FORMAT,
@@ -94,6 +106,7 @@ final class PackageWriter
             'images' => array_values($this->images),
             'leftOut' => array_values(array_keys($this->leftOut)),
             'source' => ['uid' => (string) $root->getCanonicalUid(), 'site' => Craft::$app->getSites()->getPrimarySite()->getBaseUrl()],
+            'fingerprint' => $fingerprint,
         ];
         $fits = $meta['fits'] ?? $fits;
         if (is_array($fits)) {
@@ -104,6 +117,30 @@ final class PackageWriter
         file_put_contents($this->dir . '/manifest.json', Json::encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n");
 
         return $manifest;
+    }
+
+    /** The package type of an entry: by its section (a Container on a page: a section). */
+    public static function typeOf(Entry $root): string
+    {
+        return array_search($root->getSection()?->handle, LibraryFolder::INSTALL_SECTIONS, true) ?: 'section';
+    }
+
+    /** content.json: the title, the root's own fields (a card's, a template's) and its rows. */
+    private function content(Entry $root, ?string $title): array
+    {
+        $section = $root->getSection()?->handle;
+        $type = self::typeOf($root);
+        $rowField = LibraryFolder::ROW_FIELDS[$type];
+        // A Saved Section / Custom Card / Entry template: its rows; a Container on a page: itself
+        $rows = $section ? $this->children($root, $rowField) : [$root];
+
+        return [
+            'format' => self::FORMAT,
+            'title' => $title ?? (string) $root->title,
+            // A card's own fields, an Entry template's "Template for"
+            'fields' => $section && $type !== 'section' ? $this->fields($root, [$rowField]) : [],
+            'rows' => array_map(fn (Entry $row) => $this->node($row, 0), $rows),
+        ];
     }
 
     /** One entry of the tree: its type, title, portable field values and nested entries. */
@@ -202,6 +239,9 @@ final class PackageWriter
     /** Copies a picture into images/ (once per file) and returns its reference. */
     private function image(Asset $asset): ?array
     {
+        if ($this->dry) {
+            return ['asset' => (string) $asset->uid, 'changed' => $asset->dateModified?->getTimestamp(), 'alt' => (string) ($asset->alt ?? '')];
+        }
         if ($asset->kind !== Asset::KIND_IMAGE && (int) $asset->size > self::MAX_FILE) {
             // A big video is not shipped: the editor adds their own
             $this->leftOut[(string) $asset->filename] = true;

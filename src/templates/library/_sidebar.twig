@@ -1,0 +1,28 @@
+{#
+ # The Library box in a Saved Section's, Custom Card's or Entry template's sidebar (docs/64 §1), for the
+ # library team only. state: LibraryLink::state().
+ #}
+{% set inLibrary = state.package is not null %}
+<fieldset class="site7-library-box">
+    <legend class="h6">{{ 'Library'|t('site7-studio') }}</legend>
+    <div class="meta">
+        {% if inLibrary %}
+            <p>{{ 'In the library: {handle} {version}'|t('site7-studio', {handle: state.handle, version: state.version}) }}</p>
+            {% if state.changed %}
+                <p class="site7-library-box__changed">
+                    <span class="status-label orange"><span class="status orange"></span><span class="status-label-text">{{ 'Changed since it was added'|t('site7-studio') }}</span></span>
+                </p>
+            {% elseif state.changed is same as(false) %}
+                <p class="light">{{ 'Same as the library’s.'|t('site7-studio') }}</p>
+            {% endif %}
+        {% else %}
+            <p class="light">{{ 'Not in the library yet.'|t('site7-studio') }}</p>
+        {% endif %}
+        <div class="flex flex-nowrap flex-gap-xs">
+            <a class="btn small{{ inLibrary and not state.changed ? '' : ' submit' }}" href="{{ cpUrl('site7-studio/library/add/' ~ entryId) }}">{{ inLibrary ? 'Update in library'|t('site7-studio') : 'Add to library'|t('site7-studio') }}</a>
+            {% if inLibrary %}
+                <a class="btn small" href="{{ cpUrl('site7-studio/sections', {type: state.type, q: state.package.manifest.title ?? state.handle}) }}">{{ 'Open in library'|t('site7-studio') }}</a>
+            {% endif %}
+        </div>
+    </div>
+</fieldset>

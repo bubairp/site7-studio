@@ -199,6 +199,31 @@ class Site7Studio extends Plugin
                 }
             );
 
+            // The Library box in a Saved Section's, Custom Card's or Entry template's sidebar: Add / Update in
+            // library, for the library team only (docs/64)
+            \yii\base\Event::on(
+                \craft\elements\Entry::class,
+                \craft\base\Element::EVENT_DEFINE_SIDEBAR_HTML,
+                function (\craft\events\DefineHtmlEvent $event) {
+                    /** @var \craft\elements\Entry $entry */
+                    $entry = $event->sender;
+                    if (\site7\studio\services\sections\LibraryLink::typeOf($entry) === null
+                        || !$entry->getCanonicalId() || $entry->getIsUnpublishedDraft()
+                        || !\site7\studio\services\sections\LibraryMakers::current()) {
+                        return;
+                    }
+                    $canonical = $entry->getIsCanonical() ? $entry : $entry->getCanonical(true);
+                    try {
+                        $event->html .= Craft::$app->getView()->renderTemplate('site7-studio/library/_sidebar', [
+                            'state' => \site7\studio\services\sections\LibraryLink::state($canonical),
+                            'entryId' => $canonical->id,
+                        ], \craft\web\View::TEMPLATE_MODE_CP);
+                    } catch (\Throwable $e) {
+                        Craft::warning('Library box: ' . $e->getMessage(), __METHOD__);
+                    }
+                }
+            );
+
             // Settings → Plugins: Craft's Uninstall confirmation says all of
             // the plugin's data is lost. Say what really happens (docs/58)
             // under the plugin's own row.
@@ -228,6 +253,8 @@ class Site7Studio extends Plugin
                 // The section library (docs/28): sections and cards built with elements
                 $event->rules['site7-studio/sections'] = 'site7-studio/section-library/index';
                 $event->rules['site7-studio/sections/<type:section|card|template>/<handle:[a-z0-9\-]+>/image'] = 'site7-studio/section-library/image';
+                // Add / Update in library from an entry's Library box (docs/64), for the library team
+                $event->rules['site7-studio/library/add/<entryId:\d+>'] = 'site7-studio/library-publish/index';
                 // Without this explicit rule, Craft's CP falls back to
                 // rendering templates/settings.twig directly (since a matching
                 // template file exists), bypassing SettingsController
