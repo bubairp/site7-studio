@@ -10,15 +10,12 @@ use site7\studio\Site7Studio;
  * Backs the Account & License screen's five tabs (Overview, Plan &
  * Subscription, License, Packages, Account). Plans are shown on the
  * Subscription tab and Downloads on the Packages tab; updates live on the
- * Updates screen, and Team waits for a real backend (_team.twig). Every
- * action here only orchestrates - the actual business logic (entitlement
- * checks, plan/feature resolution, caching, HTTP) lives in the commerce
- * services (LicenseService, SubscriptionService, PlanService, PackageService,
- * DownloadService, UpdateService, FeatureGateService), each behind its own
- * interface, none of which this controller constructs directly - all are
- * reached through Site7Studio's service locator (registered by
- * CommerceServiceProvider), exactly like PackageManagerService/marketplace
- * already are.
+ * Updates screen and designs install on the Design screen. Every action
+ * here only orchestrates - the actual business logic (entitlement checks,
+ * plan resolution, caching, HTTP) lives in the commerce services
+ * (LicenseService, SubscriptionService, PlanService, PackageService,
+ * DownloadService), reached through Site7Studio's service locator
+ * (registered by CommerceServiceProvider).
  */
 class CommerceController extends Controller
 {
@@ -103,9 +100,9 @@ class CommerceController extends Controller
                 $notInstalled = array_diff($candidateHandles, $installedHandles);
 
                 // Split by PackageService::isEntitled() - the same check
-                // installEntitled() uses, so anything landing in "Available to
-                // Install" is guaranteed installable, and anything in "Locked"
-                // is guaranteed not.
+                // PackageManagerService's licence gate uses, so anything in
+                // "Available to Install" installs from the Design screen, and
+                // anything in "Locked" doesn't.
                 $data['availableToInstall'] = [];
                 $data['lockedHandles'] = [];
                 $data['lockedPlanNames'] = [];
@@ -134,8 +131,10 @@ class CommerceController extends Controller
                 $data['purchasedPackages'] = $plugin->downloads->getPurchasedPackages();
                 $data['purchasedAddOns'] = $plugin->downloads->getPurchasedAddOns();
                 $data['downloadHistory'] = $plugin->downloads->getDownloadHistory();
-                $data['importHistory'] = $plugin->downloads->getImportHistory();
-                $data['exportHistory'] = $plugin->downloads->getExportHistory();
+                // Exports (library/publish) only happen on the site the Theme is built on.
+                $data['exportHistory'] = \site7\studio\services\library\LibraryUpdater::isAuthorSite()
+                    ? $plugin->downloads->getExportHistory()
+                    : null;
                 break;
             case 'account':
                 $data['connected'] = $plugin->commerceClient->isConfigured();
@@ -154,8 +153,8 @@ class CommerceController extends Controller
      * connection settings (API endpoint + key) - the same fields Settings
      * itself saves via SettingsController::actionSave(), reused here so
      * "Disconnect" in Account has one, consistent effect no matter where it's
-     * triggered from. Local functionality (Library, Publishing, local
-     * package management) keeps working per the Offline Mode requirement -
+     * triggered from. Local functionality (Library, Theme, designs) keeps
+     * working per the Offline Mode requirement -
      * every commerce service already degrades gracefully once
      * CommerceClient::isConfigured() goes false.
      */
@@ -353,26 +352,7 @@ class CommerceController extends Controller
         return $this->redirect($url);
     }
 
-    // --- Packages / Updates ---
-
-    public function actionInstallPackage()
-    {
-        $this->requirePostRequest();
-        $this->requirePermission('managePackages');
-
-        $handle = (string)Craft::$app->getRequest()->getRequiredBodyParam('handle');
-        try {
-            if (Site7Studio::getInstance()->commercePackages->installEntitled($handle)) {
-                $name = Site7Studio::getInstance()->packageManager->getPackageByHandle($handle)?->name ?? $handle;
-                Craft::$app->getSession()->setNotice("{$name} was installed.");
-            } else {
-                Craft::$app->getSession()->setError("Could not install '{$handle}'.");
-            }
-        } catch (\Throwable $e) {
-            Craft::$app->getSession()->setError("Could not install '{$handle}': " . $e->getMessage());
-        }
-        return $this->redirect('site7-studio/commerce?tab=packages');
-    }
+    // --- Packages ---
 
     /**
      * Permanently removes a package that a plan downgrade disabled and whose
@@ -394,41 +374,6 @@ class CommerceController extends Controller
             Craft::$app->getSession()->setError("Could not remove '{$handle}': " . $e->getMessage());
         }
         return $this->redirect('site7-studio/commerce?tab=packages');
-    }
-
-    public function actionCheckUpdates()
-    {
-        $this->requirePostRequest();
-        $this->requirePermission('manageUpdates');
-
-        try {
-            Site7Studio::getInstance()->updates->checkUpdates();
-            Craft::$app->getSession()->setNotice('Checked for updates.');
-        } catch (\Throwable $e) {
-            Craft::$app->getSession()->setError('Could not check for updates: ' . $e->getMessage());
-        }
-        return $this->redirect('site7-studio/update');
-    }
-
-    public function actionUpdateAll()
-    {
-        $this->requirePostRequest();
-        $this->requirePermission('manageUpdates');
-
-        $result = Site7Studio::getInstance()->updates->updateAll();
-        $this->flashUpdateResult($result);
-        return $this->redirect('site7-studio/update');
-    }
-
-    public function actionUpdateSelected()
-    {
-        $this->requirePostRequest();
-        $this->requirePermission('manageUpdates');
-
-        $handles = (array)Craft::$app->getRequest()->getBodyParam('handles', []);
-        $result = Site7Studio::getInstance()->updates->updateSelected($handles);
-        $this->flashUpdateResult($result);
-        return $this->redirect('site7-studio/update');
     }
 
     /**
@@ -473,16 +418,5 @@ class CommerceController extends Controller
         $session = Craft::$app->getSession();
         $existing = $session->getNotice();
         $session->setNotice($existing ? $existing . ' ' . $message : $message);
-    }
-
-    private function flashUpdateResult(array $result): void
-    {
-        if (!empty($result['errors'])) {
-            Craft::$app->getSession()->setError('Some updates failed: ' . implode(', ', $result['errors']));
-            return;
-        }
-        Craft::$app->getSession()->setNotice(
-            empty($result['updated']) ? 'Nothing to update.' : 'Updated: ' . implode(', ', $result['updated'])
-        );
     }
 }

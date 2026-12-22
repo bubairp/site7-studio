@@ -1,5 +1,5 @@
 {#
- # Commerce & Licensing - Plans tab.
+ # Account & License - Plan & Subscription tab, plans part.
  # Params: plans (PlanInfo[]), currentPlan (PlanInfo|null)
  # Plan names/features/limits are never hardcoded here - everything comes
  # straight from what Commerce24 returned (see PlanService).
@@ -32,12 +32,11 @@
                             <li>{{ "Users:"|t('site7-studio') }} {{ planItem.userLimit ?: '—' }}</li>
                             <li>{{ "Storage:"|t('site7-studio') }} {{ planItem.storageLimit ?: '—' }}</li>
                             <li>{{ "API Access:"|t('site7-studio') }} {{ planItem.apiAccess ? 'Yes' : 'No' }}</li>
-                            <li>{{ "Marketplace Access:"|t('site7-studio') }} {{ planItem.marketplaceAccess ? 'Yes' : 'No' }}</li>
                             <li>{{ "Support:"|t('site7-studio') }} {{ planItem.supportLevel ?: '—' }}</li>
                             <li>{{ "Update Channel:"|t('site7-studio') }} {{ planItem.updateChannel ?: '—' }}</li>
                         </ul>
-                        {% if planItem.features|length %}
-                            <p class="light">{{ planItem.features|join(', ') }}</p>
+                        {% if planItem.shownFeatures|length %}
+                            <p class="light">{{ planItem.shownFeatures|join(', ') }}</p>
                         {% endif %}
                         {% if not isCurrent %}
                             {% set confirmMessage = isDowngrade

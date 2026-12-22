@@ -122,7 +122,7 @@ class ThemeController extends Controller
     /**
      * Copies a template of the base theme (site7/theme) into templates/ to
      * change it on this site, and records which theme version it came from.
-     * Usage: php craft site7-studio/theme/override _blocks/ctaBanner.twig
+     * Usage: php craft site7-studio/theme/override _layouts/base.twig
      */
     public function actionOverride(string $template): int
     {

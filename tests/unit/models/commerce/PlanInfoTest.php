@@ -23,4 +23,11 @@ class PlanInfoTest extends Unit
         $this->assertSame('starter', $plan->handle);
         $this->assertFalse(property_exists($plan, 'somethingNew'));
     }
+
+    public function testRemovedFeaturesAreNotShown(): void
+    {
+        $plan = new PlanInfo(['handle' => 'pro', 'name' => 'Pro', 'features' => ['templates', 'designs', 'starterKits', 'marketplace', 'ai']]);
+        $this->assertSame(['designs', 'ai'], $plan->getShownFeatures());
+        $this->assertContains('starterKits', $plan->features, 'kept as Commerce24 sent it');
+    }
 }

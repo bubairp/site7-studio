@@ -364,22 +364,6 @@ class PackageManagerService extends Component
     }
 
     /**
-     * Back to 'available' (in the Library, not installed). A design's files
-     * are removed (uninstallPackage()).
-     */
-    public function removePackage(string $handle): bool
-    {
-        $record = $this->getPackageByHandle($handle);
-        if ($record && $record->type === 'design') {
-            return $this->uninstallPackage($handle);
-        }
-
-        $result = $this->updatePackageStatus($handle, 'available');
-        $this->invalidateCraftCaches();
-        return $result;
-    }
-
-    /**
      * Uninstalls a package but keeps it in the Library. A design's files are
      * removed (anything edited here is kept and reported via
      * getLastDeleteWarnings()); other packages only change status.

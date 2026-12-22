@@ -58,8 +58,8 @@ class CpSubscriber implements EventSubscriberInterface
     public function onRegisterSite7Navigation(RegisterNavigationEvent $event): void
     {
         // Four items (Site7 Engine docs/28 §7). Library holds Sections, Cards and
-        // Updates in its own sidebar; Settings holds Account & License, and in
-        // Dev Mode the authoring tools (Publishing, Site Kits). Every page keeps its address.
+        // Updates in its own sidebar; Settings holds Account & License. Every
+        // page keeps its address.
         $subnav = [
             'library' => ['label' => 'Library', 'url' => 'site7-studio/sections'],
             'elements' => ['label' => 'Elements', 'url' => 'site7-studio/elements'],
@@ -93,12 +93,10 @@ class CpSubscriber implements EventSubscriberInterface
             'manageCommerce' => 'Manage Commerce',
             'manageLicense' => 'Manage License',
             'manageSubscription' => 'Manage Subscription',
-            'manageMarketplace' => 'Manage Marketplace',
             'managePackages' => 'Manage Packages',
             'manageUpdates' => 'Manage Updates',
             'manageDesigns' => 'Manage Designs (Appearance)',
             'manageElements' => 'Manage Elements (switch builder elements on and off)',
-            'manageTeam' => 'Manage Team',
         ] as $handle => $label) {
             $event->registry->registerPermission('Site7 Studio', $handle, ['label' => $label]);
         }

@@ -31,8 +31,8 @@
 <div class="site7-quick-actions">
     <h3>{{ "Manage Subscription"|t('site7-studio') }}</h3>
     <div class="flex">
-        <a href="{{ url('site7-studio/commerce', {tab: 'plans'}) }}" class="btn submit">{{ "Upgrade"|t('site7-studio') }}</a>
-        <a href="{{ url('site7-studio/commerce', {tab: 'plans'}) }}" class="btn">{{ "Downgrade"|t('site7-studio') }}</a>
+        <a href="{{ url('site7-studio/commerce', {tab: 'subscription'}) }}" class="btn submit">{{ "Upgrade"|t('site7-studio') }}</a>
+        <a href="{{ url('site7-studio/commerce', {tab: 'subscription'}) }}" class="btn">{{ "Downgrade"|t('site7-studio') }}</a>
         <form method="post" accept-charset="UTF-8">
             {{ csrfInput() }}
             {{ redirectInput('site7-studio/commerce?tab=subscription') }}

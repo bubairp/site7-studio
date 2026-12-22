@@ -13,9 +13,9 @@ use site7\studio\Site7Studio;
 /**
  * Reads plan definitions and the current plan from Commerce24. There is no
  * fixed list of plans anywhere in this codebase - Starter/Professional/
- * Business/Enterprise are Commerce24's plans today, but PlanService and
- * FeatureGateService never hardcode those names; they only read whatever
- * PlanInfo Commerce24 currently returns. See FeatureGateInterface.
+ * Business/Enterprise are Commerce24's plans today, but PlanService never
+ * hardcodes those names; it only reads whatever PlanInfo Commerce24
+ * currently returns.
  */
 class PlanService extends Component
 {

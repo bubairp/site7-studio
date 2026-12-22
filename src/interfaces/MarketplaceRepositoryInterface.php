@@ -2,35 +2,22 @@
 
 namespace site7\studio\interfaces;
 
-use site7\studio\models\marketplace\MarketplaceListing;
-
 /**
- * Contract for a source of distributable .s7pkg packages that Marketplace
- * can list and fetch from. Ships with a single implementation
- * (LocalMarketplaceRepository, a folder on this server) - future repository
- * types (remote, private, company, or the official Site7 Marketplace) plug
- * in by implementing this same interface and registering themselves with
- * MarketplaceService::registerRepository(), without any change to Marketplace
- * itself or the Package Engine underneath it.
+ * Contract for a source of distributable .s7pkg packages. Implemented by
+ * Commerce24MarketplaceRepository, which LibraryDistribution and
+ * LibraryUpdater use to download the Theme and designs.
  */
 interface MarketplaceRepositoryInterface
 {
     /**
-     * A short, unique identifier for this repository (e.g. 'local').
+     * A short, unique identifier for this repository (e.g. 'commerce24').
      */
     public function getHandle(): string;
 
     /**
-     * A human-readable label for this repository (e.g. "Local Repository").
+     * A human-readable label for this repository (e.g. "Commerce24 Repository").
      */
     public function getName(): string;
-
-    /**
-     * Lists every package this repository currently has available.
-     *
-     * @return MarketplaceListing[]
-     */
-    public function listAvailablePackages(): array;
 
     /**
      * Resolves a package handle (and optional version) to a local filesystem

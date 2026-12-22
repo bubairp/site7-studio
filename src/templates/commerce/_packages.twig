@@ -1,5 +1,5 @@
 {#
- # Commerce & Licensing - Packages tab.
+ # Account & License - Packages tab.
  # Params: installedPackages (PackageRecord[]), purchasedHandles (string[]), freeHandles (string[]),
  #         premiumHandles (string[]), pendingDeletions (array<string,string> handle => eligible-on date),
  #         availableToInstall (string[] - entitled, not yet installed), lockedHandles (string[] - not entitled,
@@ -148,13 +148,7 @@
                             {% if handle in (siteSetupHandles|default([])) %}
                                 <code>php craft site7-studio/theme/install</code>
                             {% else %}
-                            <form method="post" accept-charset="UTF-8">
-                                {{ csrfInput() }}
-                                {{ redirectInput('site7-studio/commerce?tab=packages') }}
-                                <input type="hidden" name="action" value="site7-studio/commerce/install-package">
-                                <input type="hidden" name="handle" value="{{ handle }}">
-                                <button type="submit" class="btn small submit">{{ "Install"|t('site7-studio') }}</button>
-                            </form>
+                                <a href="{{ url('site7-studio/appearance') }}" class="btn small">{{ "Install in Design"|t('site7-studio') }}</a>
                             {% endif %}
                         </td>
                     </tr>
@@ -171,7 +165,7 @@
                                 {{ "Purchase required"|t('site7-studio') }}
                             {% endif %}
                         </td>
-                        <td><a href="{{ url('site7-studio/commerce', {tab: 'plans'}) }}" class="btn small">{{ "View Plans"|t('site7-studio') }}</a></td>
+                        <td><a href="{{ url('site7-studio/commerce', {tab: 'subscription'}) }}" class="btn small">{{ "View Plans"|t('site7-studio') }}</a></td>
                     </tr>
                 {% endfor %}
             </tbody>

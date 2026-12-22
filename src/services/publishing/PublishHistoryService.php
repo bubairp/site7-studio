@@ -36,38 +36,4 @@ class PublishHistoryService extends Component
 
         return $publication;
     }
-
-    /**
-     * @return PackagePublicationRecord[] newest first
-     */
-    public function getHistory(string $handle): array
-    {
-        $record = Site7Studio::getInstance()->packageManager->getPackageByHandle($handle);
-        if (!$record) {
-            return [];
-        }
-
-        return PackagePublicationRecord::find()
-            ->where(['packageId' => $record->id])
-            ->orderBy(['publishedAt' => SORT_DESC])
-            ->all();
-    }
-
-    /**
-     * @return PackagePublicationRecord[] newest first, across every package - the Publishing landing page's own history view.
-     */
-    public function getAllHistory(int $limit = 100, int $offset = 0): array
-    {
-        return PackagePublicationRecord::find()
-            ->orderBy(['publishedAt' => SORT_DESC, 'id' => SORT_DESC])
-            ->limit($limit)
-            ->offset($offset)
-            ->all();
-    }
-
-    /** Number of publish history rows across every package. */
-    public function countAllHistory(): int
-    {
-        return (int)PackagePublicationRecord::find()->count();
-    }
 }

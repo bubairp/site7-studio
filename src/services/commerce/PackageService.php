@@ -4,15 +4,11 @@ namespace site7\studio\services\commerce;
 
 use Craft;
 use craft\base\Component;
-use site7\studio\events\commerce\PackageInstalledEvent;
-use site7\studio\events\commerce\PackageRemovedEvent;
-use site7\studio\events\commerce\PackageUpdatedEvent;
 use site7\studio\interfaces\CommerceClientInterface;
 use site7\studio\interfaces\PackageProviderInterface;
 use site7\studio\models\commerce\CommerceApiException;
 use site7\studio\models\commerce\PlanInfo;
 use site7\studio\records\PackageRecord;
-use site7\studio\services\library\LibraryDistribution;
 use site7\studio\Site7Studio;
 
 /**
@@ -77,9 +73,8 @@ class PackageService extends Component implements PackageProviderInterface
      *
      * Checks the current plan's includedPackages too, not just purchased/free
      * - PackageProviderInterface documents this as "free, included in the
-     * current plan, or purchased," and installEntitled() (the only way the
-     * Commerce & Licensing "Available to Install" UI can actually install
-     * something) relies on this covering plan-included packages, not only
+     * current plan, or purchased," and the Packages tab's "Available to
+     * Install" list relies on this covering plan-included packages, not only
      * ones bought outright.
      */
     public function isEntitled(string $handle): bool
@@ -306,82 +301,6 @@ class PackageService extends Component implements PackageProviderInterface
         // entitlementRemovableOn column) is gone along with everything else
         // deletePackage() removes.
         return Site7Studio::getInstance()->packageManager->deletePackage($handle);
-    }
-
-    /**
-     * Installs an entitled package by handle through the existing Package
-     * Engine, then dispatches the commerce-domain PackageInstalledEvent.
-     * Rejects non-entitled handles rather than silently installing them -
-     * business logic (entitlement checks) lives here, not in a controller.
-     *
-     * A package that isn't in this site's Library (never downloaded, or
-     * deleted since) is downloaded from Commerce24 first, with whatever it
-     * requires that's missing too.
-     *
-     * @throws \Exception if $handle isn't entitled, can't be downloaded, or the Package Engine install fails.
-     */
-    public function installEntitled(string $handle): bool
-    {
-        if (!$this->isEntitled($handle)) {
-            throw new \Exception("'{$handle}' is not included in your current plan or purchases.");
-        }
-        $this->assertWithinPackageLimit($handle);
-
-        $packageManager = Site7Studio::getInstance()->packageManager;
-        $distribution = new LibraryDistribution();
-        $entry = $distribution->catalog()[$handle] ?? [];
-        if ($packageManager->setsUpTheSite($handle) || ($entry['type'] ?? null) === 'theme') {
-            throw new \Exception("'{$handle}' sets up the whole site: install it with php craft site7-studio/theme/install.");
-        }
-        if (!in_array($entry['type'] ?? $packageManager->getPackageByHandle($handle)?->type, ['design', null], true)) {
-            throw new \Exception("'{$handle}' is not a design: only the Theme and designs install from the Library.");
-        }
-        if (!$packageManager->getPackagePath($handle) && ($errors = $distribution->downloadWithRequirements($handle))) {
-            throw new \Exception('Download from Commerce24 failed: ' . implode(' ', $errors));
-        }
-        if (!$packageManager->installPackage($handle)) {
-            return false;
-        }
-        $packageManager->enablePackage($handle);
-
-        Site7Studio::getInstance()->getService('eventDispatcher')->dispatch(new PackageInstalledEvent(['handle' => $handle]));
-
-        return true;
-    }
-
-    /**
-     * Removes a package through the existing Package Engine, then dispatches
-     * the commerce-domain PackageRemovedEvent.
-     */
-    public function removePackage(string $handle): bool
-    {
-        $result = Site7Studio::getInstance()->packageManager->removePackage($handle);
-        if ($result) {
-            Site7Studio::getInstance()->getService('eventDispatcher')->dispatch(new PackageRemovedEvent(['handle' => $handle]));
-        }
-        return $result;
-    }
-
-    /**
-     * Updates an installed package to a newer version via the existing
-     * Marketplace update flow, then dispatches the commerce-domain
-     * PackageUpdatedEvent.
-     */
-    public function updatePackage(string $handle): array
-    {
-        $record = Site7Studio::getInstance()->packageManager->getPackageByHandle($handle);
-        $fromVersion = $record?->version;
-
-        $summary = Site7Studio::getInstance()->marketplace->updatePackage($handle);
-
-        $updated = Site7Studio::getInstance()->packageManager->getPackageByHandle($handle);
-        Site7Studio::getInstance()->getService('eventDispatcher')->dispatch(new PackageUpdatedEvent([
-            'handle' => $handle,
-            'fromVersion' => $fromVersion,
-            'toVersion' => $updated?->version,
-        ]));
-
-        return $summary;
     }
 
     /**

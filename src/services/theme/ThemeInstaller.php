@@ -427,11 +427,10 @@ class ThemeInstaller extends SiteKitInstaller
 
     /**
      * Adds optional sections of this site's Theme (docs/49 §2c) that aren't
-     * here yet, with their settings content: a page, page pack or Starter
-     * Kit that needs them calls this before its own content goes in.
-     * Sections that aren't optional, or are already here, are left alone.
+     * here yet, with their settings content (theme/add-sections). Sections
+     * that aren't optional, or are already here, are left alone.
      *
-     * @param string[]|null $handles null: every optional section (a full Starter Kit)
+     * @param string[]|null $handles null: every optional section
      * @return string[] the sections added
      */
     public function addSections(?array $handles): array

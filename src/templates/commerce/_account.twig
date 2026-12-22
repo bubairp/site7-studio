@@ -1,5 +1,5 @@
 {#
- # Commerce & Licensing - Account tab.
+ # Account & License - Account tab.
  # Params: connected (bool), subscription (SubscriptionInfo) - used only for the manage-billing link,
  #         customer (CustomerInfo) - the connected Commerce24 account, empty when not connected
  #}
@@ -58,7 +58,7 @@
                 {{ redirectInput('site7-studio/commerce?tab=account') }}
                 <input type="hidden" name="action" value="site7-studio/commerce/disconnect-account">
                 <button type="button" class="btn"
-                    onclick="if(confirm('Disconnect this site from Commerce24? Plan verification, purchases, downloads, and automatic updates will stop working until you reconnect. Library, Publishing, and local package management keep working.')) { this.closest('form').submit(); }"
+                    onclick="if(confirm('Disconnect this site from Commerce24? Plan verification, purchases, downloads, and automatic updates will stop working until you reconnect. The Library, the Theme and installed designs keep working.')) { this.closest('form').submit(); }"
                 >{{ "Disconnect"|t('site7-studio') }}</button>
             </form>
         {% else %}

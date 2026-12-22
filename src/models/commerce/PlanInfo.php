@@ -7,15 +7,22 @@ use craft\base\Model;
 /**
  * A plan definition as reported by Commerce24 (Starter/Professional/Business/
  * Enterprise or any future plan Commerce24 introduces). Nothing in
- * SITE7 Studio hardcodes plan names or their entitlements - FeatureGateService
- * reads a PlanInfo's $features array instead. See FeatureGateInterface.
+ * SITE7 Studio hardcodes plan names or their entitlements - everything
+ * shown comes from what Commerce24 returned (PlanService).
  */
 class PlanInfo extends Model
 {
+    /**
+     * Feature handles Commerce24 may still send for things Site7 Studio no
+     * longer has (page templates, Starter Kits, the Marketplace screen).
+     * Kept in $features as sent, but never shown.
+     */
+    public const REMOVED_FEATURES = ['templates', 'starterKits', 'marketplace'];
+
     public string $handle = '';
     public string $name = '';
 
-    /** @var string[] Feature flag handles this plan grants (e.g. 'starterKits', 'marketplace'). */
+    /** @var string[] Feature flag handles this plan grants, as Commerce24 sends them. */
     public array $features = [];
 
     /** @var string[] Package handles included with this plan at no extra cost. */
@@ -24,9 +31,10 @@ class PlanInfo extends Model
     public ?int $websiteLimit = null;
     public ?int $userLimit = null;
     public ?int $storageLimit = null;
-    /** Packages a site may install beyond its Starter Kit (the kit's own don't count); null = unlimited. */
+    /** Packages a site may install beyond its Theme (the Theme doesn't count); null = unlimited. */
     public ?int $packageLimit = null;
     public bool $apiAccess = false;
+    /** Still sent by Commerce24; not shown (the Marketplace screen is gone). */
     public bool $marketplaceAccess = false;
     public ?string $supportLevel = null;
     public ?string $updateChannel = null;
@@ -54,8 +62,14 @@ class PlanInfo extends Model
         return $rules;
     }
 
-    public function grants(string $feature): bool
+    /**
+     * The features to show for this plan: $features without the ones for
+     * removed parts of Site7 Studio (REMOVED_FEATURES).
+     *
+     * @return string[]
+     */
+    public function getShownFeatures(): array
     {
-        return in_array($feature, $this->features, true);
+        return array_values(array_diff($this->features, self::REMOVED_FEATURES));
     }
 }

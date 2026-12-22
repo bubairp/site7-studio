@@ -7,11 +7,10 @@ use craft\base\Model;
 /**
  * The bundle-level manifest written at the root of every exported .s7pkg
  * (as "bundle-manifest.json"), distinct from the manifest.json each
- * individual package already carries. Since Template/Starter Kit
- * packages only ever reference sibling packages by handle (never duplicate
- * their content - see PackageManifest's own docblock), this is what makes an
- * exported archive self-contained: it lists every package bundled inside,
- * each with the version and checksum it had at export time.
+ * individual package already carries. A package only references the
+ * packages it requires by handle (a design -> its Theme), so this is what
+ * makes an exported archive self-contained: it lists every package bundled
+ * inside, each with the version and checksum it had at export time.
  */
 class PackageBundleManifest extends Model
 {
@@ -44,9 +43,9 @@ class PackageBundleManifest extends Model
     public array $packages = [];
 
     /**
-     * Left over from the old block packages (fields a block needed on the
-     * installing site); not written any more. Kept so archives that still
-     * carry the key read without error.
+     * Not written any more (the removed block packages listed fields they
+     * needed on the installing site here). Kept so older archives that
+     * still carry the key read without error.
      *
      * @var string[]
      */

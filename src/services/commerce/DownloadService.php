@@ -9,10 +9,9 @@ use site7\studio\models\commerce\CommerceApiException;
 use site7\studio\Site7Studio;
 
 /**
- * Backs the Downloads tab: Commerce24's own download/purchase history, plus
- * this site's local Import/Export history (which never touches Commerce24 -
- * it's the existing Marketplace Foundation's own record of .s7pkg activity,
- * read straight off disk).
+ * Backs the Packages tab's downloads part: Commerce24's own download/purchase
+ * history, plus (on the site the Theme is built on) this site's local
+ * .s7pkg export history, read straight off disk.
  */
 class DownloadService extends Component
 {
@@ -61,33 +60,51 @@ class DownloadService extends Component
         return array_values(array_filter($items, fn($item) => ($item['type'] ?? 'package') === $type));
     }
 
-    /** Commerce24's own record of past downloads for this account. */
-    public function getDownloadHistory(): array
+    /**
+     * Commerce24's record of past downloads for this account, only for
+     * packages this site still has (the Theme and designs in its Library):
+     * downloads of removed package types are left out. Newest first, at most
+     * $limit rows.
+     */
+    public function getDownloadHistory(int $limit = 20): array
     {
-        return $this->fetch('/downloads/history')['downloads'] ?? [];
+        $handles = array_flip(array_map(
+            fn($record) => $record->handle,
+            Site7Studio::getInstance()->packageManager->getAllPackages()
+        ));
+        $downloads = array_values(array_filter(
+            $this->fetch('/downloads/history')['downloads'] ?? [],
+            fn($item) => is_array($item) && isset($handles[$item['handle'] ?? ''])
+        ));
+        usort($downloads, fn($a, $b) => (strtotime((string)($b['date'] ?? '')) ?: 0) <=> (strtotime((string)($a['date'] ?? '')) ?: 0));
+
+        return array_slice($downloads, 0, $limit);
     }
 
     /**
-     * This site's local .s7pkg export history - one entry per file currently
-     * sitting in storage/site7-studio/exports/, newest first. Local-only;
-     * never calls Commerce24.
+     * This site's local .s7pkg export history: the files in
+     * storage/site7-studio/exports/ of packages this site still has (the
+     * Theme and designs), newest first, at most $limit. Local-only; never
+     * calls Commerce24.
      */
-    public function getExportHistory(): array
+    public function getExportHistory(int $limit = 20): array
     {
-        return $this->listLocalArchives(Craft::getAlias('@storage') . '/site7-studio/exports');
+        $handles = array_flip(array_map(
+            fn($record) => $record->handle,
+            Site7Studio::getInstance()->packageManager->getAllPackages()
+        ));
+        $exports = array_values(array_filter(
+            $this->listLocalArchives(Craft::getAlias('@storage') . '/site7-studio/exports'),
+            fn($item) => isset($handles[self::exportHandle($item['fileName'])])
+        ));
+
+        return array_slice($exports, 0, $limit);
     }
 
-    /**
-     * This site's local .s7pkg import history. PackageImportService doesn't
-     * currently persist a log of past imports (only the resulting installed
-     * packages), so for now this reflects whatever's in the Local Repository
-     * folder as a proxy for "packages available to have been imported."
-     * A dedicated import log is a natural follow-up, not built here to avoid
-     * a schema change beyond this milestone's scope.
-     */
-    public function getImportHistory(): array
+    /** The package handle of an export file name: <handle>-<version>-<YmdHis>.s7pkg */
+    public static function exportHandle(string $fileName): string
     {
-        return $this->listLocalArchives(Craft::getAlias('@storage') . '/site7-studio/marketplace-repo');
+        return (string)preg_replace('/-\d+\.\d+\.\d+(?:[-+][\w.]+)?-\d{14}\.s7pkg$/', '', $fileName);
     }
 
     private function listLocalArchives(string $directory): array

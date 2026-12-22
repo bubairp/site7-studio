@@ -165,7 +165,7 @@ class LibraryController extends Controller
         $catalog = (new LibraryDistribution())->catalog();
         $counts = array_count_values(array_map(fn($entry) => $entry['type'] ?? '?', $catalog));
         $this->stdout(count($catalog) . ' packages: ' . json_encode($counts) . "\n");
-        // Every package, free core blocks included (they were only in the CP's Marketplace → Repository)
+        // Every package Commerce24 offers, with its type, price and whether this site is entitled to it
         foreach ($catalog as $entry) {
             $this->stdout(sprintf("  %-28s %-12s %-10s %s%s\n", $entry['handle'], $entry['type'], $entry['pricingType'] ?? 'free',
                 Craft::$app->getFormatter()->asShortSize((int)($entry['size'] ?? 0)), empty($entry['entitled']) ? '  (not entitled)' : ''));

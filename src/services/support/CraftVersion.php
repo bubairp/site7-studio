@@ -5,11 +5,10 @@ namespace site7\studio\services\support;
 use Craft;
 
 /**
- * Which Craft versions a Library Theme, Starter Kit or page installs on
- * (docs/49 §2a): built on X.Y.Z, it installs on any X.* - the Library is
- * rebuilt for each major Craft release. Content rows skip columns the
- * site's tables don't have (SiteKitContent). Full Site Kits stay exact:
- * they swap the whole database.
+ * Which Craft versions a Library Theme or design installs on (docs/49 §2a):
+ * built on X.Y.Z, it installs on any X.* - the Library is rebuilt for each
+ * major Craft release. Content rows skip columns the site's tables don't
+ * have (SiteKitContent).
  */
 final class CraftVersion
 {

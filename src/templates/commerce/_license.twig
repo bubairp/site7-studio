@@ -1,5 +1,5 @@
 {#
- # Commerce & Licensing - License tab.
+ # Account & License - License tab.
  # Params: license (LicenseInfo)
  #}
 {% set statusColors = {active: 'teal', expired: 'red', unlicensed: 'gray', unknown: 'amber'} %}
@@ -36,6 +36,8 @@
     </div>
 </div>
 
+{# Only without an active license: an active one is changed with Transfer. #}
+{% if not license.isActive() %}
 <section class="site7-detail-section" style="margin-bottom: 24px;">
     <h2>{{ "Activate"|t('site7-studio') }}</h2>
     <form method="post" accept-charset="UTF-8" class="flex flex-nowrap flex-gap-s">
@@ -46,6 +48,7 @@
         <button type="submit" class="btn submit">{{ "Activate"|t('site7-studio') }}</button>
     </form>
 </section>
+{% endif %}
 
 <section class="site7-detail-section" style="margin-bottom: 24px;">
     <h2>{{ "Transfer"|t('site7-studio') }}</h2>

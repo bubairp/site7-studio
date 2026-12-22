@@ -4,10 +4,9 @@ namespace site7\studio\events;
 
 /**
  * Dispatched after PackageExportService successfully writes a .s7pkg
- * archive. Not yet subscribed to by anything in core - like PackageEvent/
- * PackageInstallEvent before it, this is an extension point for future
- * integrations (audit logging, a future remote Marketplace publish flow, etc.)
- * to hook without modifying PackageExportService itself.
+ * archive. Not yet subscribed to by anything in core - an extension point
+ * for future integrations (audit logging and the like) to hook without
+ * modifying PackageExportService itself.
  */
 class PackageExportedEvent extends BaseEvent
 {

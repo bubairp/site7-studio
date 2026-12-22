@@ -153,9 +153,8 @@ class Settings extends Model
     public ?string $libraryPath = null;
 
     /**
-     * Feature handles FeatureGateService still allows when no plan can be
-     * resolved (Commerce24 unconfigured/unreachable). Empty by default -
-     * FeatureGateService fails closed.
+     * Not used any more (it fed the removed FeatureGateService). Kept so
+     * project config that still stores it loads without error.
      *
      * @var string[]
      */

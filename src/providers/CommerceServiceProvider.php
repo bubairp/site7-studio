@@ -4,12 +4,10 @@ namespace site7\studio\providers;
 
 use site7\studio\services\commerce\CommerceClient;
 use site7\studio\services\commerce\DownloadService;
-use site7\studio\services\commerce\FeatureGateService;
 use site7\studio\services\commerce\LicenseService;
 use site7\studio\services\commerce\PackageService;
 use site7\studio\services\commerce\PlanService;
 use site7\studio\services\commerce\SubscriptionService;
-use site7\studio\services\commerce\UpdateService;
 use site7\studio\Site7Studio;
 
 /**
@@ -35,7 +33,5 @@ class CommerceServiceProvider implements ServiceProviderInterface
         $plugin->set('plan', ['class' => PlanService::class]);
         $plugin->set('commercePackages', ['class' => PackageService::class]);
         $plugin->set('downloads', ['class' => DownloadService::class]);
-        $plugin->set('updates', ['class' => UpdateService::class]);
-        $plugin->set('featureGate', ['class' => FeatureGateService::class]);
     }
 }

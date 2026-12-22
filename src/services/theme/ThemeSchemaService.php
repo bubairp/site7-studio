@@ -263,7 +263,7 @@ class ThemeSchemaService extends Component
      * 2026-10-05): site7Components, still without any block type and not
      * used in any field layout. A Theme replaces it with its own field of
      * that handle - otherwise a site set up that way stops on a handle
-     * conflict when it installs a Starter Kit.
+     * conflict when it installs the Theme.
      */
     public static function isSetupPlaceholder(string $uid, array $config): bool
     {

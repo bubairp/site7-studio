@@ -33,10 +33,26 @@ class SettingsController extends Controller
             'editableKeys' => $editableKeys,
             'authorSite' => $authorSite,
             'pageBuilderField' => $settings->matrixFieldUid ? Craft::$app->getFields()->getFieldByUid($settings->matrixFieldUid) : null,
-            'matrixFields' => array_values(array_filter(Craft::$app->getFields()->getAllFields(), fn($field) => $field instanceof Matrix)),
+            // Only Matrix fields that hold builder Containers, plus the saved one.
+            'matrixFields' => array_values(array_filter(
+                Craft::$app->getFields()->getAllFields(),
+                fn($field) => $field instanceof Matrix && ($field->uid === $settings->matrixFieldUid || self::holdsBuilderContainers($field))
+            )),
             'system' => $this->getSystemInfo(),
             'links' => $this->getAboutLinks(),
         ]);
+    }
+
+    /** Whether a Matrix field's entry types include the builder's Container (builderContainer). */
+    private static function holdsBuilderContainers(Matrix $field): bool
+    {
+        foreach ($field->getEntryTypes() as $entryType) {
+            if ($entryType->handle === 'builderContainer') {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -75,7 +91,7 @@ class SettingsController extends Controller
             'environment' => Craft::$app->env,
             'devMode' => Site7Studio::isDevMode(),
             'installedPackageCount' => count($plugin->packageManager->getAllPackages()),
-            'marketplaceConnected' => $plugin->commerceClient->isConfigured(),
+            'commerceConnected' =>$plugin->commerceClient->isConfigured(),
             'licenseStatus' => $plugin->license->getLicense()->status,
             'uninstallSnapshot' => $this->getUninstallSnapshotInfo(),
         ];
@@ -118,14 +134,6 @@ class SettingsController extends Controller
         $plugin = Site7Studio::getInstance();
 
         $submitted = $request->getBodyParam('settings', []);
-        // Textarea input for the offline-features escape hatch - one handle per line.
-        if (isset($submitted['commerceOfflineFeatures']) && is_string($submitted['commerceOfflineFeatures'])) {
-            $submitted['commerceOfflineFeatures'] = array_values(array_filter(array_map('trim', explode("\n", $submitted['commerceOfflineFeatures']))));
-        }
-        // Textarea input for the package Category dropdown's options - one per line.
-        if (isset($submitted['packageCategories']) && is_string($submitted['packageCategories'])) {
-            $submitted['packageCategories'] = array_values(array_filter(array_map('trim', explode("\n", $submitted['packageCategories']))));
-        }
 
         // The page builder: an existing Matrix field, or none; only on the site the Theme is built on.
         if (!\site7\studio\services\library\LibraryUpdater::isAuthorSite()) {

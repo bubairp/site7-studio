@@ -13,7 +13,9 @@ use craft\elements\User;
 use craft\helpers\FileHelper;
 
 /**
- * Full Site Kit phase 2: content (docs/48_FULL_SITE_KIT.md §10).
+ * The Theme's settings content: ThemeBuilder exports it and ThemeInstaller
+ * imports it on a new site (first written for the old Full Site Kit,
+ * docs/48_FULL_SITE_KIT.md §10).
  *
  * Copies live content rows table by table instead of re-saving elements
  * through the API, so every field type's stored value travels exactly
@@ -597,13 +599,6 @@ class SiteKitContent extends Component
         }
     }
 
-    public static function libraryIdsReserved(): bool
-    {
-        $next = self::nextId('elements');
-
-        return $next !== null && $next >= self::LIBRARY_ID_LIMIT;
-    }
-
     /** The table's next AUTO_INCREMENT value; null if it has none. */
     private static function nextId(string $table): ?int
     {
@@ -1155,44 +1150,6 @@ class SiteKitContent extends Component
         }
 
         return $map;
-    }
-
-    /**
-     * Structure the content needs that this site doesn't have (sections,
-     * entry types, fields...), checked before importing.
-     *
-     * @return string[] e.g. "entrytypes a0d2318d-..."
-     */
-    public function missingStructure(string $kitDir): array
-    {
-        $needed = [];
-        foreach (self::CORE_TABLES as $table => $rules) {
-            $file = "{$kitDir}/content/tables/{$table}.json";
-            foreach (is_file($file) ? (json_decode((string)file_get_contents($file), true) ?: []) : [] as $row) {
-                foreach (array_keys($rules['structural']) as $column) {
-                    $value = $row[$column] ?? null;
-                    if (is_string($value) && str_starts_with($value, '@uid:')) {
-                        $needed[self::sourceTable($table, $column)][substr($value, 5)] = true;
-                    }
-                }
-            }
-        }
-
-        $missing = [];
-        foreach ($needed as $source => $uids) {
-            if ($source === 'sites') {
-                continue; // falls back to the primary site
-            }
-            $query = (new Query())->select(['uid'])->from("{{%{$source}}}")->where(['uid' => array_keys($uids)]);
-            if (Craft::$app->getDb()->columnExists("{{%{$source}}}", 'dateDeleted')) {
-                $query->andWhere(['dateDeleted' => null]);
-            }
-            foreach (array_diff(array_keys($uids), $query->column()) as $uid) {
-                $missing[] = "{$source} {$uid}";
-            }
-        }
-
-        return $missing;
     }
 
     /**

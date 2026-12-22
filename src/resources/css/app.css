@@ -4,23 +4,7 @@
    Everything else uses Craft's built-in CP classes.
    ========================================================================== */
 
-/* ----- Package Preview Card (used standalone on the Preview page) ----- */
-/* Craft has no preview card component. This is custom. */
-.site7-card {
-    position: relative;
-    border: 1px solid var(--gray-200);
-    border-radius: var(--large-border-radius);
-    overflow: hidden;
-    background: var(--white);
-    transition: box-shadow 0.2s ease, border-color 0.2s ease;
-}
-
-.site7-card:hover {
-    border-color: var(--gray-300);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-}
-
-/* ----- Dashboard Stat Cards ----- */
+/* ----- Stat cards (Account & License → Overview; _components/stat-card) ----- */
 /* Craft has no stat/metric card. This is custom. */
 .site7-stat-grid {
     display: grid;
@@ -61,7 +45,7 @@
     margin-top: 4px;
 }
 
-/* ----- Quick Actions Block (Dashboard) ----- */
+/* ----- Quick actions row (Account & License tabs) ----- */
 .site7-quick-actions {
     margin-top: 24px;
 }
@@ -73,7 +57,7 @@
     margin: 0 0 12px 0;
 }
 
-/* ----- Library Grid: fallback when a Template has no preview image ----- */
+/* ----- Library (Sections, Cards): fallback when a package has no preview image ----- */
 /* Craft's own asset thumb has nothing to fall back to when there's no image. */
 .card.thumb-end .thumb.site7-thumb-fallback {
     display: flex;
@@ -101,7 +85,7 @@
     font-size: 12px;
 }
 
-/* ----- Package detail: content sections ----- */
+/* ----- Account & License: stacked sections (Packages, License tabs) ----- */
 /* Craft's content-pane has no built-in rhythm for multiple stacked h2
    sections in a single read-only detail view (as opposed to a form's
    fields) - this gives them consistent breathing room instead of the
@@ -120,19 +104,7 @@
     border-top: 1px solid var(--gray-200);
 }
 
-/* ----- Package detail: demo content JSON preview ----- */
-/* Craft has no generic "code block" component. */
-pre.code {
-    margin: 0;
-    background: var(--gray-050);
-    padding: 10px;
-    border-radius: var(--medium-border-radius);
-    overflow-x: auto;
-    font-size: 0.85em;
-    max-height: 250px;
-}
-
-/* ----- Simple inline notice banner (setup warnings) ----- */
+/* ----- Simple inline notice banner (Account & License, plan notices) ----- */
 .site7-notice {
     padding: 15px;
     border-radius: var(--medium-border-radius);

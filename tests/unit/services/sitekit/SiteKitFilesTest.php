@@ -9,35 +9,6 @@ class SiteKitFilesTest extends Unit
 {
     protected \UnitTester $tester;
 
-    public function testStalePluginsAreRemoved(): void
-    {
-        $yaml = ['plugins' => ['seo' => ['enabled' => true], 'super-table' => ['enabled' => true]], 'system' => ['name' => 'X']];
-
-        [$result, $removed] = SiteKitFiles::removeStalePlugins($yaml, ['seo', 'vite']);
-
-        $this->assertSame(['seo'], array_keys($result['plugins']));
-        $this->assertSame(['super-table'], $removed);
-        $this->assertSame(['name' => 'X'], $result['system']);
-    }
-
-    public function testTargetKeepsItsOwnSystemAndEmail(): void
-    {
-        $kit = ['system' => ['name' => 'RP Craft'], 'email' => ['fromEmail' => 'kit@x'], 'sections' => ['a' => 1]];
-
-        $result = SiteKitFiles::keepTargetSettings($kit, ['system' => ['name' => 'Fresh'], 'email' => ['fromEmail' => 'me@y']]);
-
-        $this->assertSame('Fresh', $result['system']['name']);
-        $this->assertSame('me@y', $result['email']['fromEmail']);
-        $this->assertSame(['a' => 1], $result['sections']);
-    }
-
-    public function testMissingTargetSettingLeavesKitValue(): void
-    {
-        $result = SiteKitFiles::keepTargetSettings(['email' => ['fromEmail' => 'kit@x']], ['email' => null]);
-
-        $this->assertSame('kit@x', $result['email']['fromEmail']);
-    }
-
     public function testPathRepositories(): void
     {
         $composer = ['repositories' => [
@@ -105,34 +76,5 @@ class SiteKitFilesTest extends Unit
 
         $resolved = SiteKitFiles::resolveSiteRefs($portable, [$uid => 2]);
         $this->assertSame(str_replace(['5014@1', '12@1'], ['5014@2', '12@2'], $json), $resolved);
-    }
-
-    public function testAddTreeSkipsNodeModules(): void
-    {
-        $root = sys_get_temp_dir() . '/site7_sitekit_' . uniqid();
-        mkdir("$root/frontend/src", 0777, true);
-        mkdir("$root/frontend/node_modules/x", 0777, true);
-        file_put_contents("$root/frontend/src/index.js", 'x');
-        file_put_contents("$root/frontend/package.json", '{}');
-        file_put_contents("$root/frontend/node_modules/x/a.js", 'x');
-        $zipPath = "$root/kit.zip";
-
-        $zip = new \ZipArchive();
-        $zip->open($zipPath, \ZipArchive::CREATE);
-        $count = SiteKitFiles::addTree($zip, $root, 'frontend');
-        $zip->close();
-
-        $zip->open($zipPath);
-        $names = [];
-        for ($i = 0; $i < $zip->numFiles; $i++) {
-            $names[] = $zip->getNameIndex($i);
-        }
-        $zip->close();
-        sort($names);
-
-        $this->assertSame(2, $count);
-        $this->assertSame(['files/frontend/package.json', 'files/frontend/src/index.js'], $names);
-
-        exec('rm -rf ' . escapeshellarg($root));
     }
 }

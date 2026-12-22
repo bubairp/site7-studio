@@ -32,20 +32,4 @@ class LogService extends Component
             'allowLineBreaks' => true,
         ]);
     }
-
-    /**
-     * Log an error message.
-     */
-    public function error(string $message, string $category = 'site7\studio\LogService'): void
-    {
-        Craft::error($message, $category);
-    }
-
-    /**
-     * Log an info message.
-     */
-    public function info(string $message, string $category = 'site7\studio\LogService'): void
-    {
-        Craft::info($message, $category);
-    }
 }

@@ -19,14 +19,6 @@ interface PackageRegistryInterface
     public function register(Package $package): void;
 
     /**
-     * Gets a package by its handle.
-     *
-     * @param string $handle
-     * @return Package|null
-     */
-    public function getPackage(string $handle): ?Package;
-
-    /**
      * Returns all registered packages.
      *
      * @return Package[]

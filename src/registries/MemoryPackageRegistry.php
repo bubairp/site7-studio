@@ -29,14 +29,6 @@ class MemoryPackageRegistry extends Component implements PackageRegistryInterfac
     /**
      * @inheritdoc
      */
-    public function getPackage(string $handle): ?Package
-    {
-        return $this->packages[$handle] ?? null;
-    }
-
-    /**
-     * @inheritdoc
-     */
     public function getAllPackages(): array
     {
         return array_values($this->packages);

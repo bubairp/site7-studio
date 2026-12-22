@@ -23,50 +23,11 @@ class SiteKitFiles
      */
     public const EXCLUDED_CONFIG_FILES = ['db.php', 'license.key'];
 
-    /** Top-level project config keys the target keeps from its own install. */
-    public const TARGET_OWNED_CONFIG_KEYS = ['system', 'email'];
-
     public static function isTravellingConfigFile(string $name): bool
     {
         return !in_array($name, self::EXCLUDED_CONFIG_FILES, true)
             && !str_starts_with($name, 'license.key')
             && $name !== 'project';
-    }
-
-    /**
-     * Drops plugins listed in project config that aren't actually installed
-     * on the source - applying them on the target would abort the whole
-     * apply (and Craft then rewrites config/project from the half-applied state).
-     *
-     * @param string[] $installedHandles
-     * @return array{0: array, 1: string[]} [project.yaml data, removed handles]
-     */
-    public static function removeStalePlugins(array $projectYaml, array $installedHandles): array
-    {
-        $removed = [];
-        foreach (array_keys($projectYaml['plugins'] ?? []) as $handle) {
-            if (!in_array($handle, $installedHandles, true)) {
-                unset($projectYaml['plugins'][$handle]);
-                $removed[] = $handle;
-            }
-        }
-
-        return [$projectYaml, $removed];
-    }
-
-    /**
-     * The kit's project.yaml with the target's own system/email settings
-     * (site name, edition, mail transport) kept.
-     */
-    public static function keepTargetSettings(array $kitProjectYaml, array $targetSettings): array
-    {
-        foreach (self::TARGET_OWNED_CONFIG_KEYS as $key) {
-            if (array_key_exists($key, $targetSettings) && $targetSettings[$key] !== null) {
-                $kitProjectYaml[$key] = $targetSettings[$key];
-            }
-        }
-
-        return $kitProjectYaml;
     }
 
     /**
@@ -178,36 +139,5 @@ class SiteKitFiles
             fn(array $m) => isset($siteUidToId[$m[1]]) ? '@' . $siteUidToId[$m[1]] : $m[0],
             $text
         );
-    }
-
-    /**
-     * Adds every file under $root/$relative to $zip under "files/$relative",
-     * skipping EXCLUDED_DIRECTORY_NAMES at any depth.
-     */
-    public static function addTree(\ZipArchive $zip, string $root, string $relative): int
-    {
-        $base = rtrim($root, '/') . '/' . $relative;
-        if (!is_dir($base)) {
-            return 0;
-        }
-
-        $iterator = new \RecursiveIteratorIterator(
-            new \RecursiveCallbackFilterIterator(
-                new \RecursiveDirectoryIterator($base, \FilesystemIterator::SKIP_DOTS),
-                fn(\SplFileInfo $item) => !($item->isDir() && in_array($item->getFilename(), self::EXCLUDED_DIRECTORY_NAMES, true))
-            )
-        );
-
-        $count = 0;
-        foreach ($iterator as $file) {
-            /** @var \SplFileInfo $file */
-            if ($file->isFile()) {
-                $inside = ltrim(str_replace('\\', '/', substr($file->getPathname(), strlen($base))), '/');
-                $zip->addFile($file->getPathname(), 'files/' . $relative . '/' . $inside);
-                $count++;
-            }
-        }
-
-        return $count;
     }
 }

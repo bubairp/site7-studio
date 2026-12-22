@@ -94,22 +94,6 @@ class VersionManagerService extends Component implements VersionManagerInterface
     }
 
     /**
-     * @inheritdoc
-     */
-    public function getVersionHistory(string $handle): array
-    {
-        $record = Site7Studio::getInstance()->packageManager->getPackageByHandle($handle);
-        if (!$record) {
-            return [];
-        }
-
-        return PackageVersionRecord::find()
-            ->where(['packageId' => $record->id])
-            ->orderBy(['dateCreated' => SORT_DESC])
-            ->all();
-    }
-
-    /**
      * The manifest's current version, or the highest version ever recorded
      * in site7_package_versions for this package - whichever is greater.
      * Equal to the manifest's version in every normal (forward-only) case;

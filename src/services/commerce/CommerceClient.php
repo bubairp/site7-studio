@@ -26,7 +26,6 @@ use site7\studio\Site7Studio;
 class CommerceClient extends Component implements CommerceClientInterface
 {
     private ?Client $httpClient = null;
-    private ?string $authToken = null;
 
     /**
      * @inheritdoc
@@ -47,15 +46,6 @@ class CommerceClient extends Component implements CommerceClientInterface
         // there's nothing to do upfront - this exists so a future token-
         // exchange-based auth flow can be added here without changing
         // CommerceClientInterface or any caller.
-    }
-
-    /**
-     * @inheritdoc
-     */
-    public function refreshToken(): void
-    {
-        $this->authToken = null;
-        $this->httpClient = null;
     }
 
     /**

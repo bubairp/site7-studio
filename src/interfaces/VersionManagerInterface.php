@@ -21,9 +21,4 @@ interface VersionManagerInterface
      * $releaseNotes. Dispatches VersionCreatedEvent.
      */
     public function createVersion(string $handle, string $bumpType, ?string $releaseNotes = null): PackageVersionRecord;
-
-    /**
-     * @return PackageVersionRecord[] newest first
-     */
-    public function getVersionHistory(string $handle): array;
 }

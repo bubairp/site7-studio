@@ -28,15 +28,11 @@ use site7\studio\providers\PublishingServiceProvider;
  * @property-read \site7\studio\services\commerce\PlanService $plan
  * @property-read \site7\studio\services\commerce\PackageService $commercePackages
  * @property-read \site7\studio\services\commerce\DownloadService $downloads
- * @property-read \site7\studio\services\commerce\UpdateService $updates
- * @property-read \site7\studio\services\commerce\FeatureGateService $featureGate
  * @property-read \site7\studio\services\publishing\VersionManagerService $versionManager
  * @property-read \site7\studio\services\publishing\PublishHistoryService $publishHistory
  * @property-read \site7\studio\interfaces\PackageSignerInterface $packageSigner
- * @property-read \site7\studio\services\sitekit\SiteKitContent $siteKitContent
  * @property-read \site7\studio\services\support\CommandJobs $commandJobs
  * @property-read \site7\studio\services\synchronization\InstalledFileBaselineService $installedFileBaseline
- * @property-read \site7\studio\services\synchronization\PackageUpdatePlanner $packageUpdatePlanner
  */
 class Site7Studio extends Plugin
 {

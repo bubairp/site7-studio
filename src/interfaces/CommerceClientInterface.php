@@ -8,8 +8,8 @@ use site7\studio\models\commerce\CommerceApiException;
  * The single, exclusive gateway to Commerce24's REST API. No controller or
  * template may call Commerce24 directly, or construct a CommerceClient's
  * HTTP layer itself - every business service (LicenseService,
- * SubscriptionService, PlanService, commerce PackageService, DownloadService,
- * UpdateService) is handed one of these and never touches HTTP itself, so a
+ * SubscriptionService, PlanService, commerce PackageService, DownloadService)
+ * is handed one of these and never touches HTTP itself, so a
  * future transport swap (a different SDK, a queued/offline mode, a mock for
  * tests) only ever requires a new implementation of this interface.
  */
@@ -29,12 +29,6 @@ interface CommerceClientInterface
      * short-lived token). A no-op for transports that authenticate per-request.
      */
     public function authenticate(): void;
-
-    /**
-     * Forces a refresh of whatever the transport uses to authenticate
-     * (e.g. an expired token) and retries once, transparently, from request().
-     */
-    public function refreshToken(): void;
 
     /**
      * Calls a Commerce24 API endpoint and returns the decoded JSON body.

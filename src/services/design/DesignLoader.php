@@ -209,31 +209,6 @@ class DesignLoader
     }
 
     /**
-     * A template the theme package has, e.g. "_blocks/ctaBanner.twig": its
-     * file, or null when the package (or the file) isn't there.
-     */
-    public static function themeTemplate(string $relative): ?string
-    {
-        $templates = self::themeTemplatesPath();
-        $file = $templates !== null ? $templates . '/' . ltrim($relative, '/') : null;
-
-        return $file !== null && is_file($file) ? $file : null;
-    }
-
-    /**
-     * The file a block renders with: the site's own
-     * templates/_blocks/<handle>.twig, else the theme package's; null when
-     * neither has it. Section sync and imports read a core block's
-     * template from here (docs/60 §3).
-     */
-    public static function blockTemplate(string $handle): ?string
-    {
-        $own = rtrim(Craft::$app->getPath()->getSiteTemplatesPath(), '/') . "/_blocks/{$handle}.twig";
-
-        return is_file($own) ? $own : self::themeTemplate("_blocks/{$handle}.twig");
-    }
-
-    /**
      * The folders a site's base templates come from, first match wins: its
      * own templates/, then the theme package's. A design's overrides are
      * checked against these (DesignBuilder::overrides(), DesignReachability,
@@ -261,8 +236,8 @@ class DesignLoader
     /**
      * After a Theme install or update ran Composer in this process: Composer's
      * InstalledVersions still holds the packages the request started with, so
-     * the blocks a Starter Kit installs next wouldn't see a site7/theme it
-     * just added, and would copy their templates into templates/_blocks.
+     * anything run next in the same process (a design install, the Theme's
+     * own setup) wouldn't see a site7/theme it just added.
      */
     public static function reloadInstalled(string $root): void
     {

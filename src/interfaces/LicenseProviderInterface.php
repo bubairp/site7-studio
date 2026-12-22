@@ -24,7 +24,7 @@ interface LicenseProviderInterface
     public function refresh(): LicenseInfo;
 
     /**
-     * Validates the current license is still active. This result is cached - see FeatureGateService.
+     * Validates the current license is still active.
      * Named validateLicense(), not validate() - craft\base\Component (which
      * every service in this codebase extends) is itself a Model subclass and
      * already declares a validate($attributeNames, $clearErrors) with an
