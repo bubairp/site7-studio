@@ -229,14 +229,27 @@ choices, Library refusal, 86 → 68 → 87 pages all 200). Tests: `FeatureElemen
 When the library has a newer version than the one installed (`site7Features.<handle>.version`), the Features page
 shows **Update available** and the feature's page **Update to X…**; otherwise an installed feature has **Check for
 changes…** (also where there's no record: a site that had the feature before step 3). Console:
-`php craft site7-studio/features/update <handle> [--dry-run]`.
+`php craft site7-studio/features/update <handle> [--new-layouts=1 [--drop-own=1]] [--dry-run]`.
 
-`FeatureUpdater` adds only, and never changes or removes what the site has:
+`FeatureUpdater` adds, and never changes or removes what the site has, except a layout (below):
 
 - new sections, entry types and fields (`ThemeSchemaService::install`; new sections go in the Entries sidebar and
   start empty: an update brings no entries);
-- fields the package added to an entry type's layout: matched by element UID (and field UID), each goes after the
-  element before it in the package, in the tab with the same UID or name; the site's own order and fields stay;
+- **entry type layouts.** Install and update keep the package's `schema.json` as the feature's baseline
+  (`@storage/site7-studio/feature-baselines/<handle>/schema.json`). A layout still the same as the baseline's (tabs,
+  and per tab its elements: UID, field, handle, label, width, required) is one the site never changed: it becomes the
+  new version's layout, its tabs, order, moves and removals too (`replaceLayout`; elements whose field isn't on the
+  site are left out). A layout the site changed, or one on a site without a baseline (installed before 2026-12-23),
+  only gets the fields the package added: matched by element UID, or by field UID **and** handle (one field can be
+  in a layout twice under other handles, like the default-off switch as Hide H1 title and Hide Footer Newsletter),
+  each goes after the element before it in the package, in the tab with the same UID or name; the site's own order
+  and fields stay;
+- **Use the new layout** (admins): the check screen lists the layouts still unlike the new version's after that
+  (*Layouts unlike the new version's*, with the site's own fields in each). Ticked, they get the package's layout
+  (`newLayout`): a field both have keeps the site's element UID, so what its entries hold stays; the site's own
+  fields go at the end of the tab of the same name (a new tab when the package has none), or are left out with
+  **Leave out this site's own fields** (their values stay in the database; adding the field back shows them). The
+  site's own tips, headings and lines are left out;
 - dropdown options the package added, at the end, never the default;
 - entry types the package added to a section;
 - Entry templates not installed yet (installed and switched on).
@@ -325,9 +338,24 @@ the Contact link as the section's UID), and the Theme as 2.0.2. A site updated f
 the field (updates never remove), unused. Tested: engine 87 URLs and kit-fresh (Theme 2.0.1 → 2.0.2, the 8 features
 → 1.0.1) 63 URLs answer 200; Harbor and Altitude previews of blog, case study, portfolio, product, person and contact.
 
+### Page Style, H1 and Banner on every page (2026-12-23)
+
+A new **Page Style** field (`builderPageStyle`, the BuilderStyle field with kind `page`: the same options and
+dropdowns as the elements' style) on all 13 page entry types: content width, background colour, text on it, text
+and heading colour, title align (per device). Every page type has the tabs **Page | Banner | Content | Style | SEO**
+(Gallery and Sitemap without Content): Page has Title, Page H1 Title, Hide H1 title (keeps the h1 for screen readers
+and search engines only), the short description and Feature Image first; Banner has Banner Layout, Hide Banner and
+the banner slides (Home: its hero); Style has Page Style and Hide Footer Newsletter. Banner rules on every page:
+Hide Banner → no banner and no cover, the title band; slides → the banner; else a Feature Image → the banner with
+it; else the title band. One h1 and one breadcrumb either way. The Theme went to **2.0.3**, the 8 features to
+**1.0.2**, and the designs (Altitude 0.3.3, Harbor 0.8.3, Meadow 0.2.3, Folio 0.1.0) were rebuilt on it; all
+published to Commerce24 (the features through the library repo). Tested on kit-fresh: Theme 2.0.2 → 2.0.3 and the
+features 1.0.1 → 1.0.2, then Use the new layout: its 13 layouts the same as the engine's, 63 URLs answer 200; the
+engine 87 URLs; the 7 Entry templates and the 4 designs on 8 page types (one h1, one breadcrumb, no errors).
+
 ## 8. Next (not started)
 
 | What |
 |---|
 | Agent 7's site build installs the features a brief needs (Blog, Shop…) on the new site |
-| Publish Theme 2.0.0 and the feature packages to Commerce24 |
+| A site updated from an older Theme keeps the old `pageStyle` field, unused: an option to remove unused Theme fields |
