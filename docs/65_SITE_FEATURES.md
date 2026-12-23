@@ -311,6 +311,20 @@ Testimonials uninstalled (to the trash) and installed again (brought back). On k
 Theme 1.12.1): the structure and content update 1.12.1 → 2.0.0 trashed nothing; 50 elements of feature content in
 the old Theme were left alone (then put back from a snapshot). Tests: `ThemeFeaturesTest`.
 
+### Page Style removed (2026-12-23)
+
+The entries' `pageStyle` field (a Matrix of one "Page Style": container width, background, title, text and block
+colours, Theme Dark, button colour) is gone from Standard Pages, Contact, Sitemap, Blog, Case Study, Portfolio,
+Product, Book and Person. Only 3 of 59 entries had one, all with default values; its title, text and block colours
+aimed at the old blocks' classes, so they did nothing on element pages; and builder sections already carry their own
+background, colours and dark. The field and its entry type were deleted on the engine (the fields inside it stay:
+other layouts use them). Templates: `_macros/page-style.twig` removed; `_components/page-style.twig` kept as a plain
+`<div class="{{ pageClass }}">` because designs embed it; Harbor and Altitude no longer read the field. The features
+that had it (Blog, Case Studies, People, Portfolio, Shop) were rebuilt, all 8 as 1.0.1 (their content also carries
+the Contact link as the section's UID), and the Theme as 2.0.2. A site updated from an older Theme or feature keeps
+the field (updates never remove), unused. Tested: engine 87 URLs and kit-fresh (Theme 2.0.1 → 2.0.2, the 8 features
+→ 1.0.1) 63 URLs answer 200; Harbor and Altitude previews of blog, case study, portfolio, product, person and contact.
+
 ## 8. Next (not started)
 
 | What |
