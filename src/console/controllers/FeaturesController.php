@@ -23,7 +23,7 @@ use yii\helpers\Console;
  * And for any site (docs/65 §3), where admin changes are allowed:
  *
  *   php craft site7-studio/features/install <handle> [--samples=0] [--restore=0] [--dry-run]
- *   php craft site7-studio/features/update <handle> [--dry-run]
+ *   php craft site7-studio/features/update <handle> [--new-layouts=1 [--drop-own=1]] [--dry-run]
  *   php craft site7-studio/features/uninstall <handle> [--trash=1] [--dry-run]
  */
 class FeaturesController extends Controller
@@ -39,13 +39,17 @@ class FeaturesController extends Controller
     public int $restore = 1;
     /** uninstall: move its entries to the trash first (1) */
     public int $trash = 0;
+    /** update: Use the new layout - layouts this site changed become the new version's too (1) */
+    public int $newLayouts = 0;
+    /** update, with --new-layouts=1: leave this site's own fields out of those layouts (1) */
+    public int $dropOwn = 0;
 
     public function options($actionID): array
     {
         return array_merge(parent::options($actionID), match ($actionID) {
             'build' => ['version'],
             'install' => ['samples', 'restore', 'dryRun'],
-            'update' => ['dryRun'],
+            'update' => ['newLayouts', 'dropOwn', 'dryRun'],
             'uninstall' => ['trash', 'dryRun'],
             'import-content' => ['samples'],
             default => [],
@@ -103,9 +107,15 @@ class FeaturesController extends Controller
             return ExitCode::DATAERR;
         }
         $updater = new FeatureUpdater();
-        $check = $updater->check($feature);
+        $newLayouts = (bool) $this->newLayouts;
+        $dropOwn = $newLayouts && $this->dropOwn;
+        $check = $updater->check($feature, $newLayouts, $dropOwn);
         $title = (string) ($feature['manifest']['title'] ?? $handle);
         $this->stdout(sprintf("%s %s → %s: %d change(s)\n", $title, $check['from'] ?? '(no record)', $check['to'], $check['changes']));
+        foreach ($check['differ'] as $differ) {
+            $this->stdout("  Layout unlike the new version's (--new-layouts=1 makes it the same): {$differ['label']}"
+                . ($differ['own'] ? '; this site’s own fields: ' . implode(', ', $differ['own']) : '') . "\n", Console::FG_GREY);
+        }
         foreach (['add' => 'Adds', 'layouts' => 'Layout', 'options' => 'Options', 'sectionTypes' => 'Section', 'templates' => 'Entry template'] as $key => $label) {
             foreach ($check[$key] as $line) {
                 $this->stdout("  $label: $line\n");
@@ -130,7 +140,7 @@ class FeaturesController extends Controller
             return ExitCode::OK;
         }
         try {
-            $result = $updater->update($feature, fn (string $line) => $this->stdout("  $line\n"));
+            $result = $updater->update($feature, fn (string $line) => $this->stdout("  $line\n"), $newLayouts, $dropOwn);
         } catch (\Throwable $e) {
             $this->stderr("Not updated: {$e->getMessage()}\n", Console::FG_RED);
 

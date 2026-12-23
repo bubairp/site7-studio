@@ -111,8 +111,8 @@ class FeaturesController extends Controller
     }
 
     /**
-     * Update (docs/65 §5), admins only. GET: what it would add and the settings kept as they are here.
-     * POST: runs site7-studio/features/update in the background.
+     * Update (docs/65 §5), admins only. GET: what it would add, the settings kept as they are here, and the layouts
+     * this site changed (Use the new layout). POST: runs site7-studio/features/update in the background.
      */
     public function actionUpdate(string $handle): Response
     {
@@ -127,9 +127,11 @@ class FeaturesController extends Controller
 
                 return $this->redirect("site7-studio/features/{$handle}/update");
             }
+            $newLayouts = (bool) $this->request->getBodyParam('newLayouts');
+            $dropOwn = $newLayouts && $this->request->getBodyParam('dropOwn');
             $id = Site7Studio::getInstance()->commandJobs->start(
                 "Update {$title}",
-                ['site7-studio/features/update', $handle, '--interactive=0'],
+                ['site7-studio/features/update', $handle, '--new-layouts=' . ($newLayouts ? 1 : 0), '--drop-own=' . ($dropOwn ? 1 : 0), '--interactive=0'],
                 ['label' => $title, 'url' => "site7-studio/features/{$handle}"]
             );
 

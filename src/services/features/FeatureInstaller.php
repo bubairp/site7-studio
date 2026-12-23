@@ -197,6 +197,7 @@ final class FeatureInstaller
                 'footerMenuItem' => $footerMenu['uid'] ?? null,
                 'installed' => date(DATE_ATOM),
             ], "Site7 Studio: feature {$handle} installed");
+            FeatureUpdater::saveBaseline($handle, $feature['dir']);
             Craft::$app->getElements()->invalidateAllCaches();
         } catch (\Throwable $e) {
             $log('Failed: ' . $e->getMessage() . ' - putting the backup back');

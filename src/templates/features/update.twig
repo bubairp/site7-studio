@@ -3,6 +3,7 @@
  # changed that stay as they are here. Adds only; runs in the background with a backup first.
  #}
 {% extends "_layouts/cp" %}
+{% import "_includes/forms" as forms %}
 {% set selectedSubnavItem = "library" %}
 {% set title = 'Update “{title}”'|t('site7-studio', {title: title}) %}
 {% set crumbs = [
@@ -50,6 +51,18 @@
             </ul>
         {% endif %}
 
+        {% set ownFields = check.differ|filter(d => d.own|length)|length > 0 %}
+        {% if check.differ|length %}
+            <h2>{{ 'Layouts unlike the new version’s'|t('site7-studio') }}</h2>
+            <p class="light">{{ 'This site changed these entry types’ layouts, so the update only adds the new fields to them: their tabs and order stay as they are here. “Use the new layout” gives them the new version’s tabs, order and fields.'|t('site7-studio') }}</p>
+            <ul class="site7-package-facts">
+                {% for d in check.differ %}
+                    <li>{{ d.label }}
+                        {%- if d.own|length %}: {{ 'this site’s own {list}'|t('site7-studio', {list: d.own|join(', ')}) }}{% endif %}</li>
+                {% endfor %}
+            </ul>
+        {% endif %}
+
         {% if check.notes|length %}
             <h2>{{ 'Good to know'|t('site7-studio') }}</h2>
             <ul class="site7-package-facts">
@@ -65,8 +78,27 @@
         {% else %}
             <form method="post" accept-charset="UTF-8">
                 {{ csrfInput() }}
+                {% if check.differ|length %}
+                    {{ forms.checkboxField({
+                        label: 'Use the new layout'|t('site7-studio'),
+                        instructions: 'The entry types above get the new version’s layout. Fields both have keep what their entries hold.'|t('site7-studio'),
+                        name: 'newLayouts',
+                        checked: false,
+                        toggle: ownFields ? 'site7-drop-own' : null,
+                    }) }}
+                    {% if ownFields %}
+                        <div id="site7-drop-own" class="hidden">
+                            {{ forms.checkboxField({
+                                label: 'Leave out this site’s own fields'|t('site7-studio'),
+                                instructions: 'Without this they stay, at the end of their tab. Left out, their entries still hold what they had: add a field back in its entry type’s layout to show it again.'|t('site7-studio'),
+                                name: 'dropOwn',
+                                checked: false,
+                            }) }}
+                        </div>
+                    {% endif %}
+                {% endif %}
                 <p class="light">{{ 'A backup of the database and the project config is taken first. No entries are added, changed or removed. On dev or staging: deploy afterwards to bring it live.'|t('site7-studio') }}</p>
-                <button type="submit" class="btn submit">{{ check.changes
+                <button type="submit" class="btn submit">{{ check.changes or check.differ|length
                     ? 'Update to {version}'|t('site7-studio', {version: check.to})
                     : 'Mark as version {version}'|t('site7-studio', {version: check.to}) }}</button>
                 <a class="btn" href="{{ url('site7-studio/features/' ~ feature.handle) }}">{{ 'Cancel'|t('site7-studio') }}</a>

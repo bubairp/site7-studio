@@ -89,6 +89,68 @@ class FeatureUpdaterTest extends Unit
         $this->assertSame($site, $r['layouts']);
     }
 
+    public function testTheSameFieldUnderAnotherHandleIsAdded(): void
+    {
+        $site = ['L' => ['tabs' => [['uid' => 'T1', 'name' => 'Page', 'elements' => [self::el('a', 'fa'), self::el('off', 'fs') + ['handle' => 'hideFooterNewsletter']]]]]];
+        $package = ['L' => ['tabs' => [['uid' => 'T1', 'name' => 'Page', 'elements' => [
+            self::el('a', 'fa'), self::el('hide', 'fs') + ['handle' => 'hideTitleHere'], self::el('off', 'fs') + ['handle' => 'hideFooterNewsletter'],
+        ]]]]];
+        $r = FeatureUpdater::mergeLayouts($site, $package, fn () => true);
+
+        $this->assertSame(['hide'], array_column($r['added'], 'uid'));
+        $this->assertSame(['a', 'hide', 'off'], array_column($r['layouts']['L']['tabs'][0]['elements'], 'uid'));
+    }
+
+    public function testSameLayoutComparesTabsOrderAndElements(): void
+    {
+        $a = ['L' => ['tabs' => [['uid' => 'T1', 'name' => 'Page', 'elements' => [self::el('a', 'fa'), self::el('b', 'fb')]]]]];
+        $sameOtherKey = ['X' => ['uid' => 'X', 'tabs' => [['uid' => 'T7', 'name' => 'Page', 'elements' => [self::el('a', 'fa'), self::el('b', 'fb')]]]]];
+        $reordered = ['L' => ['tabs' => [['uid' => 'T1', 'name' => 'Page', 'elements' => [self::el('b', 'fb'), self::el('a', 'fa')]]]]];
+        $narrower = ['L' => ['tabs' => [['uid' => 'T1', 'name' => 'Page', 'elements' => [self::el('a', 'fa') + ['width' => 50], self::el('b', 'fb')]]]]];
+
+        $this->assertTrue(FeatureUpdater::sameLayout($a, $sameOtherKey));
+        $this->assertFalse(FeatureUpdater::sameLayout($a, $reordered));
+        $this->assertFalse(FeatureUpdater::sameLayout($a, $narrower));
+    }
+
+    public function testReplaceLayoutKeepsTheSiteKeyAndLeavesOutFieldsNotHere(): void
+    {
+        $site = ['S' => ['tabs' => [['uid' => 'T1', 'name' => 'Content', 'elements' => [self::el('a', 'fa')]]]]];
+        $package = ['P' => ['tabs' => [
+            ['uid' => 'T1', 'name' => 'Page', 'elements' => [self::el('tip'), self::el('a', 'fa'), self::el('x', 'fx')]],
+            ['uid' => 'T2', 'name' => 'Gone', 'elements' => [self::el('y', 'fx')]],
+        ]]];
+        $r = FeatureUpdater::replaceLayout($site, $package, fn (string $uid) => $uid !== 'fx');
+
+        $this->assertSame(['S'], array_keys($r));
+        $this->assertSame(['Page'], array_column($r['S']['tabs'], 'name'));
+        $this->assertSame(['tip', 'a'], array_column($r['S']['tabs'][0]['elements'], 'uid'));
+    }
+
+    public function testNewLayoutKeepsTheSitesElementUidsAndItsOwnFieldsAtTheEndOfTheirTab(): void
+    {
+        $site = ['S' => ['tabs' => [
+            ['uid' => 'T1', 'name' => 'Content', 'elements' => [self::el('mine', 'fm'), self::el('site-b', 'fb'), self::el('my-tip'), self::el('site-a', 'fa')]],
+            ['uid' => 'T5', 'name' => 'Extra', 'elements' => [self::el('x', 'fx')]],
+        ]]];
+        $package = ['P' => ['tabs' => [
+            ['uid' => 'T2', 'name' => 'Page', 'elements' => [self::el('pkg-a', 'fa')]],
+            ['uid' => 'T1', 'name' => 'Content', 'elements' => [self::el('pkg-b', 'fb'), self::el('new', 'fn')]],
+        ]]];
+        $r = FeatureUpdater::newLayout($site, $package, fn () => true);
+        $tabs = $r['layouts']['S']['tabs'];
+
+        $this->assertSame(['mine', 'x'], array_column($r['own'], 'uid'));
+        $this->assertSame(['Page', 'Content', 'Extra'], array_column($tabs, 'name'));
+        $this->assertSame(['site-a'], array_column($tabs[0]['elements'], 'uid'));
+        $this->assertSame(['site-b', 'new', 'mine'], array_column($tabs[1]['elements'], 'uid'));
+        $this->assertSame('T5', $tabs[2]['uid']);
+
+        $dropped = FeatureUpdater::newLayout($site, $package, fn () => true, true);
+        $this->assertSame(['Page', 'Content'], array_column($dropped['layouts']['S']['tabs'], 'name'));
+        $this->assertSame(['site-b', 'new'], array_column($dropped['layouts']['S']['tabs'][1]['elements'], 'uid'));
+    }
+
     public function testNewEntryTypesAreAddedToTheSectionWhenTheyAreHere(): void
     {
         $r = FeatureUpdater::mergeTypes(['t1', ['uid' => 't2']], ['t1', 't2', 't3', 't4'], fn (string $uid) => $uid !== 't4');

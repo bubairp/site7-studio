@@ -9,10 +9,13 @@ use site7\studio\services\sections\PackageVersion;
 use site7\studio\services\theme\ThemeSchemaService;
 
 /**
- * Updates an installed feature to the library's version (docs/65 §5). Adds only: new sections, entry types and
- * fields; fields the package added to an entry type's layout (the site's own layout and order stay); dropdown
- * options the package added; entry types it added to a section; Entry templates not installed yet. It never changes
- * or removes what the site has: settings the package changed are listed as kept. No entries come with an update.
+ * Updates an installed feature to the library's version (docs/65 §5). Adds: new sections, entry types and fields;
+ * dropdown options the package added; entry types it added to a section; Entry templates not installed yet. An entry
+ * type's layout the site never changed (the same as the installed version's, its baseline) becomes the new version's
+ * layout, tabs, order, moves and removals too; one the site changed only gets the fields the package added (its own
+ * layout and order stay) unless an admin ticks Use the new layout (newLayout(): the package's layout, the site's own
+ * fields kept at the end of their tab or left out). Otherwise it never changes or removes what the site has: settings
+ * the package changed are listed as kept. No entries come with an update.
  */
 final class FeatureUpdater
 {
@@ -35,6 +38,31 @@ final class FeatureUpdater
         return is_array($record) ? $record : null;
     }
 
+    /**
+     * The installed version's schema (kept at install and update): an entry type layout still the same as in it is
+     * one the site never changed. Null on a site that installed the feature before baselines (additive updates then).
+     */
+    public static function baseline(string $handle): ?array
+    {
+        $file = self::baselineFile($handle);
+        $schema = is_file($file) ? json_decode((string) file_get_contents($file), true) : null;
+
+        return is_array($schema) ? $schema : null;
+    }
+
+    /** Keeps the version just installed or updated to as the baseline */
+    public static function saveBaseline(string $handle, string $dir): void
+    {
+        $file = self::baselineFile($handle);
+        \craft\helpers\FileHelper::createDirectory(dirname($file));
+        copy("$dir/" . FeatureBuilder::SCHEMA_FILE, $file);
+    }
+
+    public static function baselineFile(string $handle): string
+    {
+        return Craft::getAlias('@storage') . "/site7-studio/feature-baselines/{$handle}/" . FeatureBuilder::SCHEMA_FILE;
+    }
+
     /** The library has a newer version than the one installed */
     public static function available(array $manifest, ?array $record): bool
     {
@@ -51,19 +79,20 @@ final class FeatureUpdater
     }
 
     /**
-     * What an update would do, and what stops it. Nothing changes.
+     * What an update would do, and what stops it. Nothing changes. `differ`: the entry types whose layout this site
+     * changed and so stays unlike the new version's (Use the new layout, $newLayouts, makes them the same).
      *
      * @return array{errors: string[], notes: string[], from: ?string, to: string, add: string[], layouts: string[],
-     *   options: string[], sectionTypes: string[], kept: string[], templates: string[], changes: int}
+     *   options: string[], sectionTypes: string[], kept: string[], templates: string[], differ: list<array{label: string, own: string[]}>, changes: int}
      */
-    public function check(array $feature): array
+    public function check(array $feature, bool $newLayouts = false, bool $dropOwn = false): array
     {
         $m = $feature['manifest'];
         $errors = $feature['errors'];
         $notes = [];
         $report = [
             'from' => self::record($feature['handle'])['version'] ?? null, 'to' => (string) ($m['version'] ?? ''),
-            'add' => [], 'layouts' => [], 'options' => [], 'sectionTypes' => [], 'kept' => [], 'templates' => [], 'changes' => 0,
+            'add' => [], 'layouts' => [], 'options' => [], 'sectionTypes' => [], 'kept' => [], 'templates' => [], 'differ' => [], 'changes' => 0,
         ];
 
         if (!is_file($feature['dir'] . '/' . FeatureBuilder::SCHEMA_FILE)) {
@@ -96,11 +125,13 @@ final class FeatureUpdater
 
         $projectConfig = Craft::$app->getProjectConfig();
         $here = fn (string $path) => isset($created[$path]) || $projectConfig->get($path) !== null;
-        $merges = $this->merges($schema, $here);
+        $baseline = self::baseline($feature['handle']);
+        $merges = $this->merges($schema, $here, $baseline ? $service->forThisSite($baseline) : null, $newLayouts, $dropOwn);
         foreach ($merges['merges'] as $merge) {
             $report[$merge['kind']][] = $merge['label'] . ': ' . implode(', ', $merge['added']);
         }
         $report['kept'] = $merges['kept'];
+        $report['differ'] = $merges['differ'];
 
         foreach (FeatureCatalog::list($m['entryTemplates'] ?? []) as $handle) {
             if (is_string($handle) && !LibraryFolder::installed('template', $handle)) {
@@ -123,10 +154,10 @@ final class FeatureUpdater
      * @return array{check: array, backup: string, notes: string[]}
      * @throws \Exception when the check fails, or a step fails (the backup is put back first)
      */
-    public function update(array $feature, ?callable $log = null): array
+    public function update(array $feature, ?callable $log = null, bool $newLayouts = false, bool $dropOwn = false): array
     {
         $log ??= static fn (string $line) => null;
-        $check = $this->check($feature);
+        $check = $this->check($feature, $newLayouts, $dropOwn);
         if ($check['errors']) {
             throw new \Exception(implode(' ', $check['errors']));
         }
@@ -152,7 +183,9 @@ final class FeatureUpdater
                 $log('Entries sidebar: new sections placed under their headings');
             }
 
-            $merges = $this->merges($service->forThisSite($schema), fn (string $path) => $projectConfig->get($path) !== null)['merges'];
+            $baseline = self::baseline($handle);
+            $merges = $this->merges($service->forThisSite($schema), fn (string $path) => $projectConfig->get($path) !== null,
+                $baseline ? $service->forThisSite($baseline) : null, $newLayouts, $dropOwn)['merges'];
             $order = ['options' => 0, 'layouts' => 1, 'sectionTypes' => 2];
             usort($merges, fn ($a, $b) => $order[$a['kind']] <=> $order[$b['kind']]);
             foreach ($merges as $merge) {
@@ -176,6 +209,7 @@ final class FeatureUpdater
                 'fingerprint' => (string) ($m['fingerprint'] ?? ''),
                 'updated' => date(DATE_ATOM),
             ]), "Site7 Studio: feature {$handle} updated to " . ($m['version'] ?? ''));
+            self::saveBaseline($handle, $feature['dir']);
             $log('Record: version ' . ($m['version'] ?? ''));
             Craft::$app->getElements()->invalidateAllCaches();
         } catch (\Throwable $e) {
@@ -192,11 +226,20 @@ final class FeatureUpdater
      * changed that stay as they are here.
      *
      * @param callable(string): bool $here whether a project config path is (or will be) on this site
-     * @return array{merges: list<array{path: string, config: array, kind: string, label: string, added: string[]}>, kept: string[]}
+     * @param array|null $baseline the installed version's schema (baseline()), null when the site has none
+     * @param bool $newLayouts Use the new layout: a layout the site changed becomes the package's too (newLayout())
+     * @param bool $dropOwn with $newLayouts: leave this site's own fields out of those layouts
+     * @return array{merges: list<array{path: string, config: array, kind: string, label: string, added: string[]}>,
+     *   kept: string[], differ: list<array{label: string, own: string[]}>}
      */
-    private function merges(array $schema, callable $here): array
+    private function merges(array $schema, callable $here, ?array $baseline = null, bool $newLayouts = false, bool $dropOwn = false): array
     {
         $projectConfig = Craft::$app->getProjectConfig();
+        $differ = [];
+        $before = [];
+        foreach ($baseline['items'] ?? [] as $item) {
+            $before[(string) $item['path']] = (array) $item['config'];
+        }
         $names = [];
         foreach ($schema['items'] ?? [] as $item) {
             $names[(string) $item['path']] = (string) ($item['config']['name'] ?? $item['config']['handle'] ?? '');
@@ -230,10 +273,32 @@ final class FeatureUpdater
                 }
             } elseif ($kind === 'entryTypes') {
                 $ignore[] = 'fieldLayouts';
-                $r = self::mergeLayouts((array) ($site['fieldLayouts'] ?? []), (array) ($package['fieldLayouts'] ?? []), fn (string $uid) => $here("fields.$uid"));
-                if ($r['added']) {
-                    $site['fieldLayouts'] = $r['layouts'];
-                    $merge = ['kind' => 'layouts', 'added' => array_map(fn ($el) => self::elementLabel($el, $name), $r['added'])];
+                $siteLayouts = (array) ($site['fieldLayouts'] ?? []);
+                $packageLayouts = (array) ($package['fieldLayouts'] ?? []);
+                $fieldHere = fn (string $uid) => $here("fields.$uid");
+                $unchangedHere = isset($before[$path]['fieldLayouts'])
+                    && self::sameLayout($siteLayouts, (array) $before[$path]['fieldLayouts']);
+                $sameAsPackage = self::sameLayout($siteLayouts, $packageLayouts);
+                if ($unchangedHere && !$sameAsPackage) {
+                    // The site never changed it: the new version's layout, its tabs and order too
+                    $site['fieldLayouts'] = self::replaceLayout($siteLayouts, $packageLayouts, $fieldHere);
+                    $merge = ['kind' => 'layouts', 'added' => ['the new layout (its tabs, order and fields)']];
+                } elseif (!$sameAsPackage) {
+                    $new = self::newLayout($siteLayouts, $packageLayouts, $fieldHere, $dropOwn);
+                    $ownLabels = array_map(fn ($el) => self::elementLabel($el, $name), $new['own']);
+                    if ($newLayouts) {
+                        // Use the new layout (asked for): the package's, with the site's own fields unless left out
+                        $site['fieldLayouts'] = $new['layouts'];
+                        $merge = ['kind' => 'layouts', 'added' => [$ownLabels
+                            ? 'the new layout, ' . ($dropOwn ? 'without' : 'keeping') . ' this site’s own ' . implode(', ', $ownLabels)
+                            : 'the new layout (its tabs, order and fields)']];
+                    } else {
+                        if (($r = self::mergeLayouts($siteLayouts, $packageLayouts, $fieldHere))['added']) {
+                            $site['fieldLayouts'] = $r['layouts'];
+                            $merge = ['kind' => 'layouts', 'added' => array_map(fn ($el) => self::elementLabel($el, $name), $r['added'])];
+                        }
+                        $differ[] = ['label' => $label, 'own' => $ownLabels];
+                    }
                 }
             } elseif ($kind === 'sections') {
                 $ignore[] = 'entryTypes';
@@ -252,7 +317,7 @@ final class FeatureUpdater
             }
         }
 
-        return ['merges' => $merges, 'kept' => $kept];
+        return ['merges' => $merges, 'kept' => $kept, 'differ' => $differ];
     }
 
     // ------------------------------------------------------------------ merging (static: tested)
@@ -315,7 +380,7 @@ final class FeatureUpdater
                     $uids[(string) $el['uid']] = true;
                 }
                 if (!empty($el['fieldUid'])) {
-                    $byField[(string) $el['fieldUid']] = (string) ($el['uid'] ?? '');
+                    $byField[self::fieldKey($el)] = (string) ($el['uid'] ?? '');
                 }
             }
         }
@@ -346,8 +411,8 @@ final class FeatureUpdater
                     $prev = $uid;
                     continue;
                 }
-                if ($field !== '' && isset($byField[$field])) {
-                    $prev = $byField[$field];
+                if ($field !== '' && isset($byField[self::fieldKey($el)])) {
+                    $prev = $byField[self::fieldKey($el)];
                     continue;
                 }
                 if ($field !== '' && !$fieldHere($field)) {
@@ -372,7 +437,7 @@ final class FeatureUpdater
                     $prev = $uid;
                 }
                 if ($field !== '') {
-                    $byField[$field] = $uid;
+                    $byField[self::fieldKey($el)] = $uid;
                 }
             }
             if ($newTab) {
@@ -385,6 +450,135 @@ final class FeatureUpdater
         $site[$key ?? array_key_first($package)] = $layout;
 
         return ['layouts' => $site, 'added' => $added];
+    }
+
+    /**
+     * A layout element's field as the layout knows it: its field and its own handle. One field can be in a layout
+     * more than once under other handles (Hide Footer Newsletter and Hide H1 title are both the default-off switch).
+     */
+    private static function fieldKey(array $el): string
+    {
+        return (string) ($el['fieldUid'] ?? '') . '|' . (string) ($el['handle'] ?? '');
+    }
+
+    /**
+     * Whether two field layouts (project config, uid => layout) are the same: their tabs in order, and in each its
+     * elements in order with their field, handle, label, width and whether required.
+     */
+    public static function sameLayout(array $a, array $b): bool
+    {
+        $shape = function (array $layouts): array {
+            $layout = $layouts ? reset($layouts) : [];
+            $tabs = [];
+            foreach (array_values((array) ($layout['tabs'] ?? [])) as $tab) {
+                $els = [];
+                foreach (array_values((array) ($tab['elements'] ?? [])) as $el) {
+                    $els[] = [
+                        (string) ($el['uid'] ?? ''), (string) ($el['type'] ?? ''), (string) ($el['fieldUid'] ?? ''),
+                        (string) ($el['handle'] ?? ''), (string) ($el['label'] ?? ''), (string) ($el['width'] ?? '100'),
+                        (bool) ($el['required'] ?? false),
+                    ];
+                }
+                $tabs[] = [(string) ($tab['name'] ?? ''), $els];
+            }
+
+            return $tabs;
+        };
+
+        return $shape($a) === $shape($b);
+    }
+
+    /**
+     * The package's layout in place of the site's (which the site never changed), under the site's layout UID.
+     * Elements whose field isn't on this site are left out, and a tab left empty with them.
+     *
+     * @param callable(string): bool $fieldHere
+     */
+    public static function replaceLayout(array $site, array $package, callable $fieldHere): array
+    {
+        if (!$package) {
+            return $site;
+        }
+        $layout = reset($package);
+        $tabs = [];
+        foreach (array_values((array) ($layout['tabs'] ?? [])) as $tab) {
+            $tab['elements'] = array_values(array_filter((array) ($tab['elements'] ?? []),
+                fn ($el) => empty($el['fieldUid']) || $fieldHere((string) $el['fieldUid'])));
+            if ($tab['elements']) {
+                $tabs[] = $tab;
+            }
+        }
+        $layout['tabs'] = $tabs;
+        $key = $site ? array_key_first($site) : array_key_first($package);
+
+        return [$key => $layout];
+    }
+
+    /**
+     * Use the new layout, for a layout the site changed: the package's tabs, order and fields. A field the site has
+     * already keeps the site's element UID, so what its entries hold stays. This site's own fields (ones the package
+     * hasn't) come at the end of the tab of the same name (a new tab when the package has none), unless $dropOwn;
+     * this site's own tips, headings and lines are left out.
+     *
+     * @param callable(string): bool $fieldHere
+     * @return array{layouts: array, own: list<array>} own: this site's own field elements (kept or left out)
+     */
+    public static function newLayout(array $site, array $package, callable $fieldHere, bool $dropOwn = false): array
+    {
+        if (!$package) {
+            return ['layouts' => $site, 'own' => []];
+        }
+        $layouts = self::replaceLayout($site, $package, $fieldHere);
+        $key = array_key_first($layouts);
+        $tabs = array_values((array) ($layouts[$key]['tabs'] ?? []));
+
+        $siteFields = [];
+        foreach (array_values((array) (($site ? reset($site) : [])['tabs'] ?? [])) as $tab) {
+            foreach (array_values((array) ($tab['elements'] ?? [])) as $el) {
+                if (!empty($el['fieldUid']) && !isset($siteFields[self::fieldKey($el)])) {
+                    $siteFields[self::fieldKey($el)] = ['tab' => $tab, 'el' => $el];
+                }
+            }
+        }
+
+        $inPackage = [];
+        $tabUids = [];
+        foreach ($tabs as $t => $tab) {
+            $tabUids[(string) ($tab['uid'] ?? '')] = true;
+            foreach ($tab['elements'] as $e => $el) {
+                if (!empty($el['fieldUid'])) {
+                    $k = self::fieldKey($el);
+                    $inPackage[$k] = true;
+                    if (isset($siteFields[$k]['el']['uid'])) {
+                        $tabs[$t]['elements'][$e]['uid'] = $siteFields[$k]['el']['uid'];
+                    }
+                }
+            }
+        }
+
+        $own = [];
+        foreach ($siteFields as $k => ['tab' => $tab, 'el' => $el]) {
+            if (isset($inPackage[$k])) {
+                continue;
+            }
+            $own[] = $el;
+            if ($dropOwn) {
+                continue;
+            }
+            $i = array_search((string) ($tab['name'] ?? ''), array_map(fn ($t) => (string) ($t['name'] ?? ''), $tabs), true);
+            if ($i === false) {
+                $uid = (string) ($tab['uid'] ?? '');
+                $tabs[] = array_merge($tab, [
+                    'uid' => $uid === '' || isset($tabUids[$uid]) ? \craft\helpers\StringHelper::UUID() : $uid,
+                    'elements' => [],
+                ]);
+                $i = array_key_last($tabs);
+            }
+            $tabs[$i]['elements'][] = $el;
+        }
+        $layouts[$key]['tabs'] = $tabs;
+
+        return ['layouts' => $layouts, 'own' => $own];
     }
 
     /**
