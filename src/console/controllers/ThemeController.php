@@ -22,16 +22,63 @@ class ThemeController extends Controller
     /** @var string|null build: the new version (empty: the package's version stays) */
     public ?string $version = null;
 
-    /** @var bool theme/migrate: only report what it would do */
+    /** @var bool theme/migrate, theme/retired: only report what it would do */
     public bool $dryRun = false;
+
+    /** @var int theme/retired: take a retired field out of the layouts that still have it (1) */
+    public int $outOfLayouts = 0;
 
     public function options($actionID): array
     {
         return array_merge(parent::options($actionID), match ($actionID) {
             'build' => ['baseSections', 'version'],
             'migrate' => ['dryRun'],
+            'retired' => ['outOfLayouts', 'dryRun'],
             default => [],
         });
+    }
+
+    /**
+     * Retired Theme parts (fields and entry types the Theme dropped) this site still has: removes them.
+     * Usage: php craft site7-studio/theme/retired [--out-of-layouts=1] [--dry-run]
+     */
+    public function actionRetired(): int
+    {
+        $retired = new \site7\studio\services\theme\RetiredParts();
+        $check = $retired->check();
+        if (!$check['parts']) {
+            $this->stdout("No retired Theme parts on this site.\n", Console::FG_GREEN);
+
+            return ExitCode::OK;
+        }
+        foreach ($check['parts'] as $part) {
+            $this->stdout("  {$part['label']}" . ($part['entries'] ? " - {$part['entries']} nested entries" : '')
+                . ($part['layouts'] ? ' - in ' . implode(', ', $part['layouts']) : '') . "\n");
+            if ($part['blocked']) {
+                $this->stdout("    {$part['blocked']}\n", Console::FG_YELLOW);
+            }
+        }
+        foreach ($check['errors'] as $error) {
+            $this->stderr("  $error\n", Console::FG_RED);
+        }
+        if ($check['errors']) {
+            return ExitCode::UNSPECIFIED_ERROR;
+        }
+        if ($this->dryRun) {
+            $this->stdout("Dry run: nothing changed.\n");
+
+            return ExitCode::OK;
+        }
+        try {
+            $result = $retired->remove((bool) $this->outOfLayouts, fn (string $line) => $this->stdout("  $line\n"));
+        } catch (\Throwable $e) {
+            $this->stderr("Not removed: {$e->getMessage()}\n", Console::FG_RED);
+
+            return ExitCode::UNSPECIFIED_ERROR;
+        }
+        $this->stdout(count($result['removed']) . " retired part(s) removed.\n", Console::FG_GREEN);
+
+        return ExitCode::OK;
     }
 
     /**

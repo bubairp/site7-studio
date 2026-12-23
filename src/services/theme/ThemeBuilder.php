@@ -21,6 +21,7 @@ use site7\studio\Site7Studio;
  *   theme.json      Craft version, plugins, settings sections, env keys, path repositories
  *   schema.json     structure (ThemeSchemaService), page-builder field with its elements
  *   plugins.json    plugin project config (settings) and CP element sources
+ *   retired.json    parts the Theme dropped (RetiredParts), from the base theme
  *   files/          composer.json/lock, templates, modules, frontend, web/assets,
  *                   config files
  *   content/        entries of the settings singles (Singles without URLs:
@@ -204,8 +205,19 @@ class ThemeBuilder extends Component
             }
         }
 
+        // Retired Theme parts (RetiredParts): the base theme's list, for sites updated from an older Theme
+        $retired = RetiredParts::parts(json_decode((string)@file_get_contents("{$root}/" . RetiredParts::SOURCE), true) ?: []);
+        $kept = array_column($schema['items'], 'path');
+        if ($stillHere = array_intersect(array_column($retired, 'path'), $kept)) {
+            throw new \Exception('retired.json lists parts the Theme still has: ' . implode(', ', $stillHere));
+        }
+        if ($retired) {
+            copy("{$root}/" . RetiredParts::SOURCE, "{$dir}/" . RetiredParts::FILE);
+        }
+
         $meta = [
             'craftVersion' => Craft::$app->getVersion(),
+            'retiredParts' => count($retired),
             'plugins' => array_keys($pluginConfigs),
             'pageBuilderField' => Craft::$app->getFields()->getFieldByUid($pageBuilderUid)?->handle,
             'pageBuilderBlocks' => count($schema['pageBuilderEntryTypes']),

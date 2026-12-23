@@ -353,9 +353,32 @@ published to Commerce24 (the features through the library repo). Tested on kit-f
 features 1.0.1 → 1.0.2, then Use the new layout: its 13 layouts the same as the engine's, 63 URLs answer 200; the
 engine 87 URLs; the 7 Entry templates and the 4 designs on 8 page types (one h1, one breadcrumb, no errors).
 
+### Retired Theme parts (2026-12-23)
+
+A Theme update never removes what a site has, so a site updated from an older Theme keeps the parts the Theme
+dropped (the old `pageStyle` Matrix and its entry type), unused. The library makers list them in the base theme's
+`themes/site7/retired.json` (path `fields.<uid>` / `entryTypes.<uid>`, label, `retiredIn`, note; never a part the
+Theme still has: the build stops); `theme/build` puts it in the package as `retired.json` (`theme.json`
+`retiredParts`: how many). `RetiredParts`:
+
+- **Updates → Retired Theme parts** (admins, where admin changes are allowed) lists the ones this site still has:
+  the field layouts a field is still in (the retired parts' own layouts don't count), how many nested entries go
+  with a Matrix, and what stops one: the installed Theme or an installed feature still has it, or something else
+  (a section, a field) uses an entry type. **Remove retired parts** runs `site7-studio/theme/retired` in the
+  background: backup first; with **Take them out of those layouts** a field leaves them first, without it a field
+  still in a layout stops it; then the fields, then the entry types; a failed step puts the backup back.
+- Console: `php craft site7-studio/theme/retired [--out-of-layouts=1] [--dry-run]`.
+- After a Theme update its report notes the retired parts the site still has; it removes nothing.
+- The old Page Style's inner "fields" are shared fields under other handles (Single Container Width, Color
+  Library, Switch Default Off, Color Palette): not retired, they stay.
+
+Theme **2.0.4** carries the list. Tested on kit-fresh: Theme 2.0.3 → 2.0.4 noted the 2 parts; removed from Updates
+(the field with its 1 nested entry, then the entry type); the shared fields stay, the 13 page layouts still match
+the engine's, 63 URLs answer 200. On the engine there is nothing to remove (Updates shows no pane). Tests:
+`RetiredPartsTest`.
+
 ## 8. Next (not started)
 
 | What |
 |---|
 | Agent 7's site build installs the features a brief needs (Blog, Shop…) on the new site |
-| A site updated from an older Theme keeps the old `pageStyle` field, unused: an option to remove unused Theme fields |

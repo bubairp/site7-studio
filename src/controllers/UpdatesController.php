@@ -4,6 +4,7 @@ namespace site7\studio\controllers;
 
 use craft\web\Controller;
 use site7\studio\services\library\LibraryUpdater;
+use site7\studio\services\theme\RetiredParts;
 use site7\studio\services\theme\ThemeOverrides;
 use site7\studio\Site7Studio;
 use yii\web\Response;
@@ -26,7 +27,30 @@ class UpdatesController extends Controller
             'authorSite' => LibraryUpdater::isAuthorSite(),
             // Overrides of base theme templates a theme update changed (docs/60 §3)
             'themeOverrides' => ThemeOverrides::forSite()->needsReview(),
+            // Parts the Theme dropped that this site still has (RetiredParts)
+            'retired' => (new RetiredParts())->check(),
         ]);
+    }
+
+    /** Removes the retired Theme parts (admins), as theme/retired in the background */
+    public function actionRemoveRetired(): Response
+    {
+        $this->requirePostRequest();
+        $this->requireAdmin();
+
+        $check = (new RetiredParts())->check();
+        if ($check['errors']) {
+            $this->setFailFlash(implode(' ', $check['errors']));
+            return $this->redirect('site7-studio/update');
+        }
+        $outOfLayouts = (bool)$this->request->getBodyParam('outOfLayouts');
+        $id = Site7Studio::getInstance()->commandJobs->start(
+            'Remove retired Theme parts',
+            ['site7-studio/theme/retired', '--out-of-layouts=' . ($outOfLayouts ? 1 : 0), '--interactive=0'],
+            ['label' => 'Updates', 'url' => 'site7-studio/update']
+        );
+
+        return $this->redirect("site7-studio/jobs/{$id}");
     }
 
     public function actionUpdateLibrary(): Response

@@ -1,4 +1,5 @@
 {% extends "_layouts/cp" %}
+{% import "_includes/forms" as forms %}
 {% set title = "Updates" %}
 {% set selectedSubnavItem = "library" %}
 
@@ -53,6 +54,51 @@
         </form>
     {% endif %}
 </div>
+
+{# ---------------------------------------------- Retired Theme parts (docs/65 §7) #}
+{% if retired.parts is not empty %}
+{% set inLayouts = retired.parts|filter(p => p.layouts|length and not p.blocked)|length > 0 %}
+<div class="pane">
+    <h2>Retired Theme parts</h2>
+    <p class="light">The Theme no longer has these, but this site still does: a Theme update never removes what a site has. Nothing on the site shows them; removing them tidies the control panel. Fields other parts share are never removed.</p>
+    <table class="data fullwidth">
+        <thead><tr><th>Part</th><th>On this site</th></tr></thead>
+        <tbody>
+        {% for p in retired.parts %}
+            <tr>
+                <td><strong>{{ p.label }}</strong>{% if p.note %}<br><span class="light">{{ p.note }}</span>{% endif %}</td>
+                <td>
+                    {% if p.blocked %}<span class="warning">{{ p.blocked }}</span>
+                    {% else %}
+                        {% if p.path starts with 'entryTypes.' %}Nothing else uses it
+                        {% else %}{{ p.layouts|length ? 'In ' ~ p.layouts|join(', ') : 'In no field layout' }}{% endif %}
+                        {%- if p.entries %}<br>{{ p.entries }} nested {{ p.entries == 1 ? 'entry' : 'entries' }}, removed with it{% endif %}
+                    {% endif %}
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% if retired.errors|length %}
+        <ul class="errors">{% for e in retired.errors %}<li>{{ e }}</li>{% endfor %}</ul>
+    {% elseif currentUser.admin and retired.parts|filter(p => not p.blocked)|length %}
+        <form method="post" accept-charset="UTF-8">
+            {{ csrfInput() }}
+            {{ actionInput('site7-studio/updates/remove-retired') }}
+            {% if inLayouts %}
+                {{ forms.checkboxField({
+                    label: 'Take them out of those layouts',
+                    instructions: 'Without this it stops while a field is still in a layout.',
+                    name: 'outOfLayouts',
+                    checked: false,
+                }) }}
+            {% endif %}
+            <p class="light">A backup of the database and the project config is taken first. On dev or staging: deploy afterwards to bring it live.</p>
+            <button type="submit" class="btn submit">Remove retired parts</button>
+        </form>
+    {% endif %}
+</div>
+{% endif %}
 
 {# ---------------------------------------------- Theme overrides (docs/60 §3) #}
 {% if themeOverrides is not empty %}

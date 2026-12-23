@@ -68,6 +68,16 @@ class ThemeUpdater extends ThemeInstaller
         }
         FileHelper::removeDirectory($backup['dir']);
 
+        // Parts the Theme dropped that this site still has: listed, never removed here (RetiredParts)
+        try {
+            if ($retired = (new RetiredParts())->check()['parts']) {
+                $report['notes'][] = count($retired) . ' retired Theme part(s) on this site (' . implode(', ', array_column($retired, 'label'))
+                    . '): Site7 Studio → Updates → Retired Theme parts removes them.';
+            }
+        } catch (\Throwable $e) {
+            Craft::warning('Retired Theme parts: ' . $e->getMessage(), 'site7-studio');
+        }
+
         return $report;
     }
 
