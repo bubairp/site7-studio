@@ -77,4 +77,24 @@ class SiteKitFilesTest extends Unit
         $resolved = SiteKitFiles::resolveSiteRefs($portable, [$uid => 2]);
         $this->assertSame(str_replace(['5014@1', '12@1'], ['5014@2', '12@2'], $json), $resolved);
     }
+
+    public function testSingleRefsTravelAsTheirSectionUid(): void
+    {
+        $site = 'b2b7c1de-0000-4000-8000-000000000001';
+        $contact = 'f8cab632-26d8-4e4c-bfac-74b5c12897d3';
+        $json = '{"a":{"value":"{entry:5014@1:url}","type":"entry"},"b":"{entry:50140@1:url}","c":"{entry:77}","d":"{asset:5014@1}"}';
+
+        // Site refs first (as the export does), then Singles.
+        $portable = SiteKitFiles::portableSingleRefs(SiteKitFiles::portableSiteRefs($json, [1 => $site]), [5014 => $contact, 77 => $contact]);
+
+        $this->assertStringContainsString('{entry:{single:' . $contact . '}@{site:' . $site . '}:url}', $portable);
+        $this->assertStringContainsString('{entry:50140@{site:', $portable, 'another ID is left alone');
+        $this->assertStringContainsString('"{entry:{single:' . $contact . '}}"', $portable, 'a bare ref');
+        $this->assertStringContainsString('{asset:5014@{site:', $portable, 'only entries');
+
+        $resolved = SiteKitFiles::resolveSiteRefs(SiteKitFiles::resolveSingleRefs($portable, [$contact => 10000002]), [$site => 1]);
+        $this->assertSame(str_replace(['{entry:5014@', '{entry:77}'], ['{entry:10000002@', '{entry:10000002}'], $json), $resolved);
+
+        $this->assertSame($portable, SiteKitFiles::resolveSingleRefs($portable, []), 'a section the site lacks is left as it is');
+    }
 }

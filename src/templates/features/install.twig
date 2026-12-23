@@ -29,7 +29,7 @@
                     ? 'List page: this site’s own is kept'|t('site7-studio')
                     : 'List page “{title}”'|t('site7-studio', {title: check.listPage}) }}</li>
             {% endif %}
-            {% if check.menu %}<li>{{ 'Main menu link “{label}”'|t('site7-studio', {label: check.menu}) }}</li>{% endif %}
+            {% if check.menu %}<li>{{ 'Links “{label}” in the main menu and the footer'|t('site7-studio', {label: check.menu}) }}</li>{% endif %}
             {% if check.templates|length %}
                 <li>{{ 'Entry templates, switched on: {list}'|t('site7-studio', {list: check.templates|join(', ')}) }}</li>
             {% endif %}

@@ -114,7 +114,7 @@ final class FeatureUninstaller
             $menu = $this->menuItems($feature, $page);
             if ($menu) {
                 $this->removeMenuItems($menu);
-                $log('Main menu: removed ' . implode(', ', array_column($menu, 'name')));
+                $log('Menu links removed: ' . implode(', ', array_column($menu, 'name')));
             }
 
             if ($trash) {
@@ -286,8 +286,9 @@ final class FeatureUninstaller
         if ($ids) {
             $where[] = ['entry_id' => $ids];
         }
-        if (!empty($record['menuItem'])) {
-            $where[] = ['uid' => $record['menuItem']];
+        $uids = array_values(array_filter([$record['menuItem'] ?? null, $record['footerMenuItem'] ?? null]));
+        if ($uids) {
+            $where[] = ['uid' => $uids];
         }
         if (count($where) === 1) {
             return [];

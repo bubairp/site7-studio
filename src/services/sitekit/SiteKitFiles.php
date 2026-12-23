@@ -128,6 +128,38 @@ class SiteKitFiles
     }
 
     /**
+     * Links to a Single's page that is not in the package (a Theme's header
+     * button → Contact): the page's ID differs on every site, its section's
+     * UID does not. Rewrites `{entry:5014@…}` to `{entry:{single:<uid>}@…}`;
+     * IDs not in the map are left alone.
+     *
+     * @param array<int|string, string> $entryIdToSectionUid
+     */
+    public static function portableSingleRefs(string $text, array $entryIdToSectionUid): string
+    {
+        return preg_replace_callback(
+            '/\{entry:(\d+)(?=[@:}])/',
+            fn(array $m) => isset($entryIdToSectionUid[$m[1]]) ? "{entry:{single:{$entryIdToSectionUid[$m[1]]}}" : $m[0],
+            $text
+        );
+    }
+
+    /**
+     * Reverses portableSingleRefs() with the target's Single entries; a
+     * section the target lacks is left as it is.
+     *
+     * @param array<string, int> $sectionUidToEntryId
+     */
+    public static function resolveSingleRefs(string $text, array $sectionUidToEntryId): string
+    {
+        return preg_replace_callback(
+            '/\{entry:\{single:([0-9a-f\-]{36})\}/',
+            fn(array $m) => isset($sectionUidToEntryId[$m[1]]) ? "{entry:{$sectionUidToEntryId[$m[1]]}" : $m[0],
+            $text
+        );
+    }
+
+    /**
      * Reverses portableSiteRefs() with the target's site IDs.
      *
      * @param array<string, int> $siteUidToId

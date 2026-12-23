@@ -81,6 +81,7 @@ The core templates (layouts, components, the 22 core blocks) and the base CSS/JS
 | Customer site | bundled copy from the Theme package | real copy (`symlink: false`), read-only |
 
 - **Build:** `themes/site7-theme` is a path repository like the plugin folders (§2d), so it's bundled into `files/` and installs as a copy. Its locked `dist.reference` is the theme's git commit: a customer's `vendor/site7/theme` is reinstalled only when that changes, so Site7 Engine's lock must pin the commit being released (`ddev composer update site7/theme`; `release.sh` checks it).
+- **Update (2026-12-23):** the lock alone wasn't enough. A site whose composer.json/lock it edited itself keeps them, so Composer never ran, and a lock left unpinned changed nothing either: `themes/site7` got the new templates, `vendor/site7/theme` (what Craft reads) kept the old ones. The Theme update now runs `composer reinstall <package>` for every `symlink: false` path package whose folder it changed (`ThemeUpdater::copiedPackagesChanged()`). Found on kit-fresh with the empty-footer-column fix.
 - **New site:** the Theme install copies the bundle and `composer install` puts it in `vendor/`; blocks installed in the same run see it (`DesignLoader::reloadInstalled()`) and copy no core templates.
 - **Existing site:** the Theme update adds the bundle and removes the Theme-shipped templates the site didn't edit; `php craft site7-studio/theme/migrate` then removes the core blocks' copies (`60` §3). Run Library updates first.
 - **Changing one file on a site:** `php craft site7-studio/theme/override <path>` copies it into `templates/` and records it; `theme/overrides` reports the ones the theme changed since.
@@ -117,6 +118,7 @@ Steps after `composer install` run as subprocesses because the installing proces
 
 - **Singles.** Craft creates a Single's entry only when an **existing** section is saved through `Entries::saveSection()`, not when the section arrives through `ProjectConfig::set()`. Creating entries by hand in `apply()`'s process gave duplicate entries and `uri` NULL. `saveSection()` in a fresh process gives one entry with its URI. It reuses an existing entry and deletes extras, so the step is safe to re-run. When counting a Single's entries, exclude revisions (`elements.revisionId`): each save adds one.
 - **Settings singles that reference plugin data** need that data: Home's form block needs wheelform forms, so they are settings content.
+- **Links to a Single's page** (2026-12-23). The header and footer buttons link to Contact (`{entry:5014@1:url}`). Contact's page isn't settings content and gets a new ID on every site, so on kit-fresh both buttons were empty. Content exported without a Single's entry now writes the link as `{entry:{single:<section uid>}@…}` (`SiteKitFiles::portableSingleRefs()`), and the import puts back that site's entry ID for the section (`resolveSingleRefs()`). This covers Theme, feature and Template content.
 - **Retired fields.** A nested entry whose field is no longer on its owner's layout is dropped from content (`48` §10), otherwise its field layout UID is missing on the target.
 
 ## 6. Verified (site7-fresh, rp-craft-theme)

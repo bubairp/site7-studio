@@ -185,9 +185,12 @@ Install, in order:
    samples, its sections' entries, with everything nested in them and the pictures, categories and tags they
    use. Links to another feature (a post's author in People) go in when both ends are here, so installing People
    after Blog fills in the authors.
-5. Main menu (`headerMenu`) link to the list page, when the manifest has a menu label.
+5. Main menu (`headerMenu`) link to the list page, when the manifest has a menu label. The same link also goes in
+   the footer's second column (the menu the footer entry picks in `footerMenuCol2`, else `support`, "Explore";
+   2026-12-23): a new site's footer menus start empty, and the footer hides a links column whose menu has no links.
 6. Entry templates from the library: installed when missing, switched on.
-7. Record: project config `site7Features.<handle>` (version, fingerprint, samples, menu item) for Update (step 5).
+7. Record: project config `site7Features.<handle>` (version, fingerprint, samples, menu item, footer menu item) for
+   Update (step 5). Uninstall removes every link to the list page, in any menu.
 
 **Base theme without a feature.** Twig's `entry.industry ?? null` throws on a site where no layout has an
 `industry` field. Shared templates read feature fields through `fieldValue(element, 'handle')` (null when the

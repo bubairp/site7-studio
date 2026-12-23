@@ -103,6 +103,18 @@ class ThemeUpdater extends ThemeInstaller
         } elseif ($composerKept) {
             $report['notes'][] = 'composer.json/lock were changed on this site, so the Theme\'s new Composer packages were not installed - merge them and run composer install.';
         }
+        // A folder package Composer copies into vendor/ (symlink false, e.g.
+        // themes/site7 → vendor/site7/theme) keeps its old files there: its
+        // version doesn't change, so composer install leaves it alone.
+        $reinstall = self::copiedPackagesChanged($root, $arrived);
+        if ($reinstall) {
+            $composerTouched = true;
+            $composerPhar = Craft::$app->getRuntimePath() . '/composer.phar';
+            copy(Craft::getAlias('@lib/composer.phar'), $composerPhar);
+            if (!$this->run(array_merge([$php, $composerPhar, 'reinstall'], $reinstall, ['--no-interaction', '--no-scripts', '--working-dir=' . $root]), $root, 'composer reinstall ' . implode(' ', $reinstall), $result, $log)) {
+                throw new \Exception(implode(' ', $result['errors']));
+            }
+        }
         foreach (array_diff($new['plugins'] ?? [], $old['plugins'] ?? []) as $pluginHandle) {
             if (Craft::$app->getPlugins()->isPluginInstalled($pluginHandle)) {
                 continue;
@@ -231,6 +243,41 @@ class ThemeUpdater extends ThemeInstaller
         return $result['errors']
             ? 'npm run build failed, so this site keeps its previous CSS: ' . implode(' ', $result['errors'])
             : true;
+    }
+
+    /**
+     * Composer packages from a folder of this site that Composer copies
+     * (repository type "path", symlink false) and whose files this update
+     * changed, by name.
+     *
+     * @param string[] $arrived site paths the update wrote
+     * @return string[]
+     */
+    public static function copiedPackagesChanged(string $root, array $arrived): array
+    {
+        $json = json_decode((string)@file_get_contents("{$root}/composer.json"), true);
+        $names = [];
+        foreach ($json['repositories'] ?? [] as $repo) {
+            if (($repo['type'] ?? '') !== 'path' || ($repo['options']['symlink'] ?? null) !== false) {
+                continue;
+            }
+            $folder = trim((string)($repo['url'] ?? ''), '/');
+            if ($folder === '' || str_contains($folder, '*') || str_starts_with($folder, '.')) {
+                continue;
+            }
+            $name = (json_decode((string)@file_get_contents("{$root}/{$folder}/composer.json"), true) ?: [])['name'] ?? null;
+            if (!$name || !is_dir("{$root}/vendor/{$name}")) {
+                continue;
+            }
+            foreach ($arrived as $path) {
+                if (str_starts_with($path, "{$folder}/")) {
+                    $names[] = $name;
+                    break;
+                }
+            }
+        }
+
+        return array_values(array_unique($names));
     }
 
     /** composer install from this site's own composer.lock, as installPackages() runs it. */

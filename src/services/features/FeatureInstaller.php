@@ -28,6 +28,9 @@ final class FeatureInstaller
 {
     /** The menu the list page's link goes in */
     public const MENU = 'headerMenu';
+    /** The footer's second links column ("Explore"): the list page's link goes in it too */
+    public const FOOTER_MENU_FIELD = 'footerMenuCol2';
+    public const FOOTER_MENU = 'support';
     /** Project config: what was installed, per feature */
     public const RECORD = 'site7Features';
     public const BACKUPS = 'site7-studio/feature-backups';
@@ -165,9 +168,13 @@ final class FeatureInstaller
             $log('Content: ' . ($content['entries'] ?? 0) . ' entries, ' . ($content['assetFiles'] ?? 0) . ' picture files'
                 . ($samples ? '' : ' (list page only, no sample entries)'));
 
-            $menu = $this->addMenuLink($m);
+            $menu = $this->addMenuLink($m, self::MENU);
             if ($menu) {
                 $log("Main menu: “{$menu['name']}”");
+            }
+            $footerMenu = $this->addMenuLink($m, self::footerMenu());
+            if ($footerMenu) {
+                $log("Footer menu: “{$footerMenu['name']}”");
             }
 
             $templates = [];
@@ -187,6 +194,7 @@ final class FeatureInstaller
                 'samples' => $samples,
                 'restored' => $restored,
                 'menuItem' => $menu['uid'] ?? null,
+                'footerMenuItem' => $footerMenu['uid'] ?? null,
                 'installed' => date(DATE_ATOM),
             ], "Site7 Studio: feature {$handle} installed");
             Craft::$app->getElements()->invalidateAllCaches();
@@ -446,8 +454,19 @@ final class FeatureInstaller
         $projectConfig->set($path, self::withSources(array_values($sources), $add), 'Site7 Studio: feature sections in the Entries sidebar');
     }
 
+    /** The menu the footer shows as its second links column: the footer's own choice, else "support" */
+    public static function footerMenu(): string
+    {
+        $footer = \craft\elements\Entry::find()->section('footer')->status(null)->one();
+        $handle = $footer && $footer->getFieldLayout()?->getFieldByHandle(self::FOOTER_MENU_FIELD)
+            ? trim((string) $footer->getFieldValue(self::FOOTER_MENU_FIELD))
+            : '';
+
+        return $handle !== '' ? $handle : self::FOOTER_MENU;
+    }
+
     /** @return array{name: string, uid: string}|null */
-    private function addMenuLink(array $manifest): ?array
+    private function addMenuLink(array $manifest, string $menuHandle): ?array
     {
         $label = trim((string) ($manifest['menu']['label'] ?? ''));
         $slug = (string) ($manifest['listPage']['slug'] ?? '');
@@ -456,7 +475,7 @@ final class FeatureInstaller
             return null;
         }
         $page = \craft\elements\Entry::find()->section(FeatureStatus::PAGES_SECTION)->slug($slug)->status(null)->one();
-        $menuId = (new Query())->select('id')->from('{{%simplerpmenu}}')->where(['handle' => self::MENU])->scalar();
+        $menuId = (new Query())->select('id')->from('{{%simplerpmenu}}')->where(['handle' => $menuHandle])->scalar();
         if (!$page || !$menuId) {
             return null;
         }

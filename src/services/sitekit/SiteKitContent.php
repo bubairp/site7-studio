@@ -148,6 +148,7 @@ class SiteKitContent extends Component
             $ids = $this->subset($liveIds, $roots);
         }
         $idSet = array_flip($ids);
+        $this->outsideSingles = count($ids) < count($liveIds) ? $this->singleEntriesNotIn($idSet) : [];
         $uidMaps = [];
         $counts = [];
         $skipped = [];
@@ -727,12 +728,65 @@ class SiteKitContent extends Component
     {
         $this->sourceSites ??= array_map('strval', (new Query())->select(['id', 'uid'])->from('{{%sites}}')->pairs());
         foreach ($row as $column => $value) {
-            if (is_string($value) && str_contains($value, '@') && str_contains($value, '{')) {
-                $row[$column] = SiteKitFiles::portableSiteRefs($value, $this->sourceSites);
+            if (is_string($value) && str_contains($value, '{')) {
+                if (str_contains($value, '@')) {
+                    $value = SiteKitFiles::portableSiteRefs($value, $this->sourceSites);
+                }
+                if ($this->outsideSingles && str_contains($value, '{entry:')) {
+                    $value = SiteKitFiles::portableSingleRefs($value, $this->outsideSingles);
+                }
+                $row[$column] = $value;
             }
         }
 
         return $row;
+    }
+
+    /**
+     * Pages of Singles (Contact, Home…) the export leaves out, by entry ID:
+     * links to them travel as their section's UID (SiteKitFiles::portableSingleRefs()).
+     *
+     * @return array<int, string> entry ID => section UID
+     */
+    private function singleEntriesNotIn(array $idSet): array
+    {
+        $map = [];
+        $rows = (new Query())
+            ->select(['e.id', 's.uid'])
+            ->from(['e' => '{{%entries}}'])
+            ->innerJoin(['s' => '{{%sections}}'], '[[s.id]] = [[e.sectionId]]')
+            ->innerJoin(['el' => '{{%elements}}'], '[[el.id]] = [[e.id]]')
+            ->where(['s.type' => 'single', 's.dateDeleted' => null, 'el.dateDeleted' => null, 'el.draftId' => null, 'el.revisionId' => null])
+            ->all();
+        foreach ($rows as $row) {
+            if (!isset($idSet[$row['id']])) {
+                $map[(int)$row['id']] = $row['uid'];
+            }
+        }
+
+        return $map;
+    }
+
+    /** @var array<int, string> see singleEntriesNotIn() */
+    private array $outsideSingles = [];
+
+    /** @var array<string, int>|null section UID => this site's Single entry ID */
+    private ?array $targetSingles = null;
+
+    /** @return array<string, int> section UID => this site's Single entry ID */
+    private function targetSingles(): array
+    {
+        if ($this->targetSingles === null) {
+            $this->targetSingles = [];
+            foreach (Craft::$app->getEntries()->getAllSections() as $section) {
+                if ($section->type === \craft\models\Section::TYPE_SINGLE
+                    && ($id = Entry::find()->sectionId($section->id)->status(null)->site('*')->unique()->ids()[0] ?? null)) {
+                    $this->targetSingles[$section->uid] = (int)$id;
+                }
+            }
+        }
+
+        return $this->targetSingles;
     }
 
     private ?array $sourceSites = null;
@@ -891,6 +945,7 @@ class SiteKitContent extends Component
      */
     public function import(string $kitDir, ?array $onlyIds = null, array $replaceIds = [], array $pluginTables = []): array
     {
+        $this->targetSingles = null;
         $db = Craft::$app->getDb();
         if ($db->getIsPgsql()) {
             throw new \Exception('Importing content is supported on MySQL only.');
@@ -1258,6 +1313,9 @@ class SiteKitContent extends Component
                             $this->targetSites[$uid] ??= (int)Craft::$app->getSites()->getPrimarySite()->id;
                         }
                         $row[$column] = SiteKitFiles::resolveSiteRefs($value, $this->targetSites);
+                    }
+                    if (is_string($row[$column]) && str_contains($row[$column], '{entry:{single:')) {
+                        $row[$column] = SiteKitFiles::resolveSingleRefs($row[$column], $this->targetSingles());
                     }
                 }
                 foreach ($jsonColumns as $column) {
